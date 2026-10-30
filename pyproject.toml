@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsesync-sim"
+version = "0.1.0"
+description = "PulseSync device simulator: streams synthetic patient telemetry to the ingest service"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.14.4,<4",
+    # Pinned to a backend commit so schema changes only arrive on an explicit upgrade.
+    "pulsesync-schemas @ git+ssh://git@github.com/HomeslicePorkchop/pulsesync-backend.git@8ce22b179d6e1250986bceb0139c82c26d73de7c#subdirectory=gen/python",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+pulsesync-sim = "pulsesync_sim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
