@@ -1,0 +1,2 @@
+    PID %CPU     ELAPSED CMD
+  38371 50.9       01:00 .venv/bin/python .venv/bin/pulsesync-sim --devices 1000 --rate 1 --device-prefix eval --duration 130 --control-port 8091 --frame-log logs/phase3-local/n1000ws/frames.jsonl --seed 1

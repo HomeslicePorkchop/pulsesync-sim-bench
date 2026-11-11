@@ -1,0 +1,3 @@
+    PID %CPU     ELAPSED CMD
+  36916 92.3       01:00 .venv/bin/python .venv/bin/pulsesync-sim --devices 2500 --rate 1 --device-prefix eval --duration 130 --control-port 8091 --frame-log logs/phase3-local/n5000x2/frames.jsonl --seed 1
+  36917 89.9       01:00 .venv/bin/python .venv/bin/pulsesync-sim --devices 2500 --rate 1 --device-prefix evalb --duration 130 --control-port 8092 --frame-log logs/phase3-local/n5000x2/frames-2.jsonl --seed 2
