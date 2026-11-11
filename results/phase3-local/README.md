@@ -1,0 +1,106 @@
+# Phase 3 local evaluation
+
+Load and alert-latency runs against the backend's local compose stack (`make up` in pulsesync-backend at commit `8033bed`), run on 2026-11-10 for the Phase 3 intermediate report. They're a baseline for the distributed experiments (#2–#4), not a substitute for them.
+
+## Setup
+
+- **Host:** AMD Ryzen 5 8400F (6 cores, 12 threads) and 16 GB RAM, under Docker Desktop on WSL2. The whole stack runs on this one host, with the simulator and the measuring tools:
+  - Kong 3.9.4;
+  - ingest, persist, workers and the API, one instance of each;
+  - Kafka (12 telemetry partitions), Redis and TimescaleDB.
+- **Load:** N simulated devices, each sending one frame per second through Kong. 30 s into each run, 100 critical frames go out 0.5 s apart, one per patient (SpO2 82–86 %, below the default instant SpO2 < 90 critical rule), so none is suppressed as a repeat. Each run lasts 130 s. Rates and client round trips leave out the first 20 s.
+- **Alert timing:** each alert carries the hop timestamps of its triggering frame:
+  - `sent_at`, from the simulator;
+  - `ingested_at`, from ingest;
+  - `consumed_at` and `detected_at`, from the workers.
+
+  `tools/alertwatch` adds the time it read the alert from the `alerts` topic and, given a Firebase ID token, the time the alert arrived on the API's live feed through Kong (`ws://localhost:8000/v1/live`, subscribed to the run's wards, as the dashboard is). All the clocks are the same host's, so the hop times need no clock-offset correction.
+
+## Results
+
+Client round trips are over every frame sent in the steady part of the run (11,000 to 550,000 frames). Alert latencies are over the alerts seen, 100 per run except `n5000` (35), so a p99 is close to the largest value.
+
+| Run | Devices | Accepted frames/s | Failed / 429 | Client round trip p50 / p99 | Alert, sent → `alerts` topic, p50 / p95 / p99 |
+|---|---|---|---|---|---|
+| `n100` | 100 | 100 | 0 / 0 | 4.3 / 5.7 ms | 5.9 / 6.9 / 8.8 ms |
+| `n1000` | 1,000 | 1,000 | 0 / 0 | 4.1 / 8.7 ms | 5.8 / 8.4 / 11.2 ms |
+| `n5000` | 5,000 (1 simulator process) | 2,718 | 0 / 0 | 1,878 / 2,039 ms | 21.6 / 69.9 / 75.0 ms (35 alerts) |
+| `n5000x2` | 5,000 (2 simulator processes) | 5,000 | 0 / 0 | 33 / 156 ms | 120 / 353 / 393 ms |
+
+**Alert to the dashboard** (`n1000ws`): 1,000 devices, with the live feed subscribed to 4 wards (5,000 patients), so it also carried about 1,000 telemetry frames per second. All 100 alerts arrived. During this run another simulator was also sending 100 frames/s, from 100 devices in the `sim-ward-*` wards, so ingest accepted 1,100 frames/s (Prometheus, in `summary.txt`). The live feed wasn't subscribed to those wards, so they didn't add to its traffic, but they did add 10 % to the load on Kong, Kafka, the workers and persist. That's part of why this run's hops are slower than in `n1000` (ingested → consumed p95: 8.1 ms against 4.2 ms). `run.sh` now waits for ingest to go quiet before a run, and refuses to start if other frames keep arriving.
+
+| Hop | p50 | p95 | p99 |
+|---|---|---|---|
+| Sent → ingested (Kong, ingest) | 0.9 ms | 3.1 ms | 3.7 ms |
+| Ingested → consumed (Kafka → workers) | 3.1 ms | 8.1 ms | 11.7 ms |
+| Consumed → detected (rules engine) | 0.6 ms | 1.0 ms | 1.5 ms |
+| Detected → on the dashboard WebSocket (alerts topic, API, Kong) | 2.8 ms | 4.8 ms | 8.7 ms |
+| **Sent → dashboard WebSocket** | **7.4 ms** | **16.0 ms** | **23.3 ms** |
+
+**Kong's added latency**, measured separately in pulsesync-backend (`infra/README.md`, #25), is about 0.75 ms at p50 and under 1 ms at p99 for an API request.
+
+## Findings
+
+- **No frame was lost or refused.** Ingest accepted every frame at 100, 1,000 and 5,000 frames/s. Persist stored them, and the workers windowed them, at the same rate. No frame was rejected or rate-limited.
+- **Up to 1,000 devices, an alert reaches the alerts topic in about 6 ms (p50), and the dashboard in about 7 ms.** Kafka's hop to the workers is the largest part.
+- **At 5,000 frames/s the single workers instance is the limit.** Its consume delay reaches about 400 ms at p99 (Prometheus `workers_consume_delay_seconds`), its batch time 186 ms, and Redis peaks at 66 % CPU. Alerts still arrive within 0.4 s at p99. Scaling out the workers is what Experiment 2 (#3) measures.
+- **One simulator process tops out at about 2,700 frames/s.** In `n5000`, the critical frames reached ingest in 11 ms (p50), but the client's round trips were about 1.9 s: the process was CPU-bound handling responses. Only 35 of the 100 critical frames went out before it stopped (`critical_sent` in `n5000/sim-stopped.txt`). Split over two processes, each at about 90 % CPU, it reached 5,000 frames/s. Loads above about 2,500 devices need several processes or machines, which the distributed Locust setup in #3 provides.
+- **Kong's CPU use grows with request rate:** about 1 core at 1,000 frames/s and about 3 cores at 5,000.
+- **Outliers:** in `n1000`, 4 of about 130,000 frames had round trips of about 4 s, all at the same moment, 110 s into the run. They weren't investigated.
+
+## Limitations
+
+- Every component shares one host's CPUs, including the load generator, so there's no network latency between them and they compete for the same cores.
+- Each run is a single 130 s run, with no repeats.
+- The Prometheus quantiles in `summary.txt` are interpolated within histogram buckets, so they're approximate. The bounds come from pulsesync-backend's `internal/*/metrics.go`:
+  - `workers_batch_duration_seconds`: from 0.5 ms;
+  - ingest, persist, and the workers' consume and detect delays: 1, 2, 5, 10 ms and up;
+  - `api_live_delay_seconds`: from 5 ms.
+
+  A quantile that is exactly q × 5 ms (such as `api_live_delay_seconds` in `n100`: 2.50, 4.75 and 4.96 ms) only means every observation was under 5 ms. The alert hop times come from timestamps instead, and are exact.
+- `n1000ws` carried 100 frames/s of other load (see Results).
+
+## Files
+
+- `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
+- For each run, `<run>/`:
+  - `alerts.jsonl`: every alert seen, with its hop timestamps in ns;
+  - `prom.jsonl`: the Prometheus query results;
+  - `stats.jsonl`: `docker stats`, about every 7 s (each call takes about 2 s, then the script waits 5 s);
+  - `window`: the run's start and end, in Unix seconds;
+  - `burst.json`: the simulator's reply to the burst request, which only echoes it;
+  - `sim-stopped.txt`: each simulator's final counts (frames sent and accepted, critical frames sent), one line per process, labelled with its log's name (`sim` in the first three runs; in the others, `sim-1` is the process that received the burst);
+  - `sim-cpu.txt`: the simulators' CPU use, 60 s in. Only `n5000x2` and `n1000ws` have it, since it was added after the first three runs.
+- The frame logs (35–180 MB per run) and the process logs are kept out of git, under `logs/phase3-local/<run>/`.
+- `tools/`: `run.sh` (one run), `analyze.py` (its summary), and `alertwatch` (the alert recorder, in Go, built against a checkout of pulsesync-backend next to this repo).
+
+## Reproducing
+
+To run again, move the existing run directories away first: `run.sh` won't overwrite a run.
+
+1. **In pulsesync-backend:**
+   - Start the stack with `make up`.
+   - Register the devices with `make seed-sim SIM_PREFIX=eval SIM_DEVICES=5000 SIM_WARDS=4`. For the two-process run, also run `make seed-sim SIM_PREFIX=evalb SIM_DEVICES=2500 SIM_WARDS=4`.
+   - Wait 30 s for ingest to see the new devices.
+2. **Stop any other simulator.** Before each run, `run.sh` waits up to 90 s for ingest's frame rate over the last 15 s to reach 0, which also lets the previous run's frames drain, and refuses to start if it doesn't.
+3. **From this repo's root,** build the recorder: `(cd results/phase3-local/tools && go build -o alertwatch/alertwatch ./alertwatch)`.
+4. **From `results/phase3-local`,** run each load:
+   ```sh
+   tools/run.sh 100
+   tools/run.sh 1000
+   tools/run.sh 5000
+   PROCS=2 TAG=n5000x2 tools/run.sh 5000
+   ```
+5. **For delivery to the dashboard:**
+   - In pulsesync-backend, get a token for a user on the staff list with `scripts/firebase-token.sh <email> <token file>`. Keep the token file outside this repo, or under `logs/`, which is gitignored. It's valid for an hour.
+   - Then, from `results/phase3-local`, run `TAG=n1000ws tools/run.sh 1000 <token file>`.
+6. **From `results/phase3-local`,** summarize a run with `python3 tools/analyze.py <run>`, for example `python3 tools/analyze.py n100`. It finds the frame logs under `logs/phase3-local/<run>` itself. `run.sh` prints the command when it finishes.
+7. **Remove the test patients afterwards.** Their devices must be deleted explicitly, since deleting a patient only unassigns its devices. Some of the telemetry may already be compressed, so lift TimescaleDB's decompression limit for that transaction:
+   ```sql
+   BEGIN;
+   SET LOCAL timescaledb.max_tuples_decompressed_per_dml_transaction = 0;
+   DELETE FROM telemetry WHERE patient_id LIKE 'eval-%' OR patient_id LIKE 'evalb-%';
+   DELETE FROM devices WHERE id LIKE 'eval-dev-%' OR id LIKE 'evalb-dev-%';
+   DELETE FROM patients WHERE id LIKE 'eval-pat-%' OR id LIKE 'evalb-pat-%';
+   COMMIT;
+   ```
