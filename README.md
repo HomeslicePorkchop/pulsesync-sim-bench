@@ -3,13 +3,38 @@ PulseSync device simulator, Locust load tests and experiment harness (latency, s
 
 ## Setup
 
-Requires Python 3.11+ and SSH access to the private `pulsesync-backend` repo, which provides the `pulsesync-schemas` Protobuf package (pinned to a commit in `pyproject.toml`).
+Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.x (0.13.13 or later) and SSH access to the private `pulsesync-backend` repo, which provides the `pulsesync-schemas` Protobuf package (pinned to a commit in `pyproject.toml`).
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+uv sync --locked --extra dev
 .venv/bin/pytest
 ```
+
+`uv sync --locked` creates `.venv` with uv's own build of the Python version in `.python-version` (3.15.2), downloading it once if needed, so every experiment runs on the same interpreter build. A system or Homebrew Python isn't used (`python-preference = "only-managed"`). It installs the exact versions in `uv.lock` and checks every package downloaded from PyPI against its hash in the lockfile. A package whose hash doesn't match fails the install, and so does a `uv.lock` that's out of date with `pyproject.toml`.
+
+Building is covered too (`require-build-hashes` in `pyproject.toml`). This package is built by the `uv_build` backend bundled in uv. `pulsesync-schemas` comes from git and is built without build isolation, using the setuptools installed from `uv.lock` (the `build` dependency group). uv prints a warning that `require-build-hashes` is experimental; that's expected. Some things aren't hash-checked:
+
+- `pulsesync-schemas` itself is pinned by git commit instead.
+- Packages already in `.venv` aren't re-checked. If you have a `.venv` from the older `pip install -e` setup, delete it before the first `uv sync`.
+- uv caches the built `pulsesync-schemas` by commit and reuses it however it was built. If you built it before this setup (with pip, `uv pip`, or another project), run `uv cache clean pulsesync-schemas` once before the first `uv sync`.
+
+Install only with `uv sync --locked`. `uv pip install` and pip ignore `uv.lock`, so they skip these checks.
+
+Experiment results should record the repo commit they ran at, which identifies the `uv.lock` and Python version they used.
+
+### Updating dependencies
+
+`uv.lock` is generated from `pyproject.toml`. After changing dependencies in `pyproject.toml`, regenerate the lockfile and commit both files together:
+
+```sh
+uv lock                               # re-resolve only what changed in pyproject.toml
+uv lock --upgrade-package aiohttp     # or move one package to its newest allowed version
+uv sync --locked --extra dev && .venv/bin/pytest
+```
+
+`uv lock --check` exits non-zero if `uv.lock` is out of date with `pyproject.toml`.
+
+When you move `pulsesync-schemas` to a new backend commit, check the `[build-system]` in its `gen/python/pyproject.toml`. If it needs something other than setuptools, add that to the `build` dependency group. When you upgrade uv to a new minor version, update `required-version` and the `uv_build` range in `pyproject.toml` together.
 
 ## Device simulator
 
