@@ -1,6 +1,7 @@
 [build-system]
-requires = ["setuptools>=69"]
-build-backend = "setuptools.build_meta"
+# Built by the uv_build bundled in uv itself, so no unverified build tool is downloaded.
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
 
 [project]
 name = "pulsesync-sim"
@@ -19,8 +20,22 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 [project.scripts]
 pulsesync-sim = "pulsesync_sim.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[dependency-groups]
+# Builds pulsesync-schemas (see no-build-isolation-package below).
+build = ["setuptools==84.2.1"]
+
+[tool.uv]
+# Matches the bundled uv_build in [build-system]; another uv would download it unhashed.
+required-version = ">=0.13.13,<0.14"
+# Fail instead of fetching a build tool that has no hash.
+require-build-hashes = true
+default-groups = ["build"]
+# Use uv's own Python builds, not a system or Homebrew one, so experiment machines run
+# the same interpreter build, not just the same version.
+python-preference = "only-managed"
+# pulsesync-schemas comes from git and needs setuptools to build. Building it without
+# isolation uses the setuptools installed from uv.lock, which is hash-checked.
+no-build-isolation-package = ["pulsesync-schemas"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
