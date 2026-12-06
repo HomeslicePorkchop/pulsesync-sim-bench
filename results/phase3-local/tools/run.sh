@@ -9,6 +9,13 @@
 # logs/phase3-local/<TAG> (gitignored). PROCS=2 splits the devices over two
 # simulator processes (prefixes eval and evalb), since one tops out at about
 # 2,700 frames/s. See ../README.md for setup.
+#
+# alertwatch logs in to Kafka as the read-only user bench, with
+# KAFKA_BENCH_PASSWORD from the backend's infra/.env and its CA,
+# infra/kafka-tls/ca.pem. To use other credentials, set KAFKA_SASL_USERNAME,
+# KAFKA_SASL_PASSWORD (or KAFKA_SASL_PASSWORD_FILE), KAFKA_TLS_CA_FILE and
+# KAFKA_BROKERS. LIVE_URL and LIVE_ORIGIN change the live feed's address
+# and Origin.
 set -euo pipefail
 N=$1; TOKEN=${2:-}; PROCS=${PROCS:-1}; TAG=${TAG:-n$N}
 case "$PROCS" in
@@ -46,23 +53,61 @@ while :; do
   fi
   sleep 5; waited=$((waited + 5))
 done
-# Only the fleet key is read from infra/.env; the file isn't run, and the key
-# isn't printed. A missing line leaves it empty, which the next line reports.
-SIM_FLEET_API_KEY=$({ grep -m1 '^SIM_FLEET_API_KEY=' "$B/infra/.env" || true; } | cut -d= -f2- | tr -d '\r' | sed "s/^[\"']//; s/[\"']\$//")
+# Only the settings named are read from infra/.env; the file isn't run, and
+# the values aren't printed. A missing line gives an empty value, which is
+# reported below.
+env_setting() { { grep -m1 "^$1=" "$B/infra/.env" || true; } | cut -d= -f2- | tr -d '\r' | sed "s/^[\"']//; s/[\"']\$//"; }
+SIM_FLEET_API_KEY=$(env_setting SIM_FLEET_API_KEY)
 : "${SIM_FLEET_API_KEY:?run.sh: SIM_FLEET_API_KEY missing from infra/.env}"
+# The Kafka password reaches alertwatch alone, through its environment,
+# never its command line, where other processes could read it.
+# infra/.env holds only bench's password, so another user needs its own.
+kafka_pw=${KAFKA_SASL_PASSWORD:-}
+if [ -z "$kafka_pw${KAFKA_SASL_PASSWORD_FILE:-}" ]; then
+  if [ "${KAFKA_SASL_USERNAME:-bench}" != bench ]; then
+    echo "run.sh: set KAFKA_SASL_PASSWORD or KAFKA_SASL_PASSWORD_FILE for Kafka user $KAFKA_SASL_USERNAME" >&2
+    exit 1
+  fi
+  kafka_pw=$(env_setting KAFKA_BENCH_PASSWORD)
+  : "${kafka_pw:?run.sh: KAFKA_BENCH_PASSWORD missing or empty in infra/.env (see ../README.md)}"
+fi
 mkdir -p "$OUT" "$RAW"
 DUR=130
 args=(-out "$OUT/alerts.jsonl" -duration $((DUR+15))s)
+[ -n "${LIVE_URL:-}" ] && args+=(-live-url "$LIVE_URL")
+[ -n "${LIVE_ORIGIN:-}" ] && args+=(-origin "$LIVE_ORIGIN")
 [ -n "$TOKEN" ] && args+=(-token "$TOKEN" -wards eval-ward-01,eval-ward-02,eval-ward-03,eval-ward-04)
-"$E/alertwatch/alertwatch" "${args[@]}" 2>"$RAW/alertwatch.log" &
+KAFKA_SASL_PASSWORD=$kafka_pw KAFKA_TLS_CA_FILE=${KAFKA_TLS_CA_FILE:-$B/infra/kafka-tls/ca.pem} \
+  "$E/alertwatch/alertwatch" "${args[@]}" 2>"$RAW/alertwatch.log" &
 AW=$!
 SPS=()
 # If the script stops early, don't leave the recorder, the stats loop or the
 # simulators running.
 trap 'kill $AW ${ST:-} ${SPS[@]+"${SPS[@]}"} 2>/dev/null || true' EXIT
-sleep 2
+# Start the load only once alertwatch is recording. It exits if it can't log
+# in to Kafka (within 15 s) or reach the live feed.
+for _ in $(seq 1 60); do
+  grep -q 'recording$' "$RAW/alertwatch.log" && break
+  kill -0 $AW 2>/dev/null || break
+  sleep 0.5
+done
+if ! grep -q 'recording$' "$RAW/alertwatch.log"; then
+  echo "run.sh: alertwatch isn't recording; from $RAW/alertwatch.log:" >&2
+  tail -n 5 "$RAW/alertwatch.log" >&2
+  exit 1
+fi
 (while kill -0 $AW 2>/dev/null; do docker stats --no-stream --format '{{json .}}' >>"$OUT/stats.jsonl"; sleep 5; done) &
 ST=$!
+# aw_running stops the run as soon as alertwatch has exited, which it only
+# does early on an error, rather than running the rest of the load for
+# nothing. The EXIT trap stops the simulators.
+aw_running() {
+  kill -0 $AW 2>/dev/null && return 0
+  aw=0; wait $AW || aw=$?
+  echo "run.sh: alertwatch stopped early (exit $aw), so the run is stopped; from $RAW/alertwatch.log:" >&2
+  tail -n 5 "$RAW/alertwatch.log" >&2
+  exit 1
+}
 start=$(date +%s)
 PER=$((N / PROCS))
 for i in $(seq 1 "$PROCS"); do
@@ -75,10 +120,12 @@ done
 # Command lines are recorded relative to the repo, so no local path is
 # committed.
 (sleep 60; ps -o pid,pcpu,etime,cmd -p "$(IFS=,; echo "${SPS[*]}")" | sed "s#$SIM/##g" >"$OUT/sim-cpu.txt") &
-sleep 30
+for _ in $(seq 1 30); do aw_running; sleep 1; done
 # The burst rotates through the first process's devices, one patient per
 # frame, so no alert is suppressed as a repeat of an open condition.
 curl_ -XPOST localhost:8091/burst -H 'Content-Type: application/json' -d '{"count": 100, "interval_s": 0.5}' >"$OUT/burst.json"
+sims_running() { for p in "${SPS[@]}"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
+while sims_running; do aw_running; sleep 1; done
 for p in "${SPS[@]}"; do wait "$p" || echo "sim exited $?"; done
 end=$(date +%s)
 echo "$start $end" >"$OUT/window"
@@ -87,8 +134,15 @@ echo "$start $end" >"$OUT/window"
 for f in "$RAW"/sim-*.log; do
   printf '%s %s\n' "$(basename "$f" .log)" "$({ grep -m1 'stopped:' "$f" || echo 'stopped: none'; } | sed 's/^.*stopped: //')"
 done >"$OUT/sim-stopped.txt"
-wait $AW || true
+# A failure while recording (e.g. lost access to the alerts topic) means the
+# alerts are incomplete, so the run fails.
+aw=0; wait $AW || aw=$?
 kill $ST 2>/dev/null || true
+if [ $aw -ne 0 ]; then
+  echo "run.sh: alertwatch failed (exit $aw), so $OUT/alerts.jsonl is incomplete; from $RAW/alertwatch.log:" >&2
+  tail -n 5 "$RAW/alertwatch.log" >&2
+  exit 1
+fi
 # Prometheus over the steady part of the run (from 20 s in to the end).
 win=$((end - start - 20))
 {

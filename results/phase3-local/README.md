@@ -14,7 +14,7 @@ Load and alert-latency runs against the backend's local compose stack (`make up`
   - `ingested_at`, from ingest;
   - `consumed_at` and `detected_at`, from the workers.
 
-  `tools/alertwatch` adds the time it read the alert from the `alerts` topic and, given a Firebase ID token, the time the alert arrived on the API's live feed through Kong (`ws://localhost:8000/v1/live`, subscribed to the run's wards, as the dashboard is). All the clocks are the same host's, so the hop times need no clock-offset correction.
+  `tools/alertwatch` adds the time it read the alert from the `alerts` topic and, given a Firebase ID token, the time the alert arrived on the API's live feed through Kong (`ws://localhost:8000/v1/live` by default, subscribed to the run's wards, as the dashboard is). All the clocks are the same host's, so the hop times need no clock-offset correction.
 
 ## Results
 
@@ -83,7 +83,20 @@ To run again, move the existing run directories away first: `run.sh` won't overw
    - Register the devices with `make seed-sim SIM_PREFIX=eval SIM_DEVICES=5000 SIM_WARDS=4`. For the two-process run, also run `make seed-sim SIM_PREFIX=evalb SIM_DEVICES=2500 SIM_WARDS=4`.
    - Wait 30 s for ingest to see the new devices.
 2. **Stop any other simulator.** Before each run, `run.sh` waits up to 90 s for ingest's frame rate over the last 15 s to reach 0, which also lets the previous run's frames drain, and refuses to start if it doesn't.
+   - Kafka requires SASL (SCRAM-SHA-512) over TLS (pulsesync-backend#79). The recorder logs in as `bench`, a user that may only read the `alerts` topic. The user is opt-in: set `KAFKA_BENCH_PASSWORD` in `infra/.env` to a random value of letters and digits (for example `openssl rand -hex 16`), then run `make up`, which creates the user. Emptying the setting and running `make up` again removes it. `run.sh` reads the password from `infra/.env` and the CA from `infra/kafka-tls/ca.pem`.
 3. **From this repo's root,** build the recorder: `(cd results/phase3-local/tools && go build -o alertwatch/alertwatch ./alertwatch)`.
+   - **Kafka options:** `-kafka-brokers` (default `localhost:9094`, or `KAFKA_BROKERS`), `-kafka-user` (default `bench`, or `KAFKA_SASL_USERNAME`) and `-kafka-ca` (or `KAFKA_TLS_CA_FILE`). The password comes only from `KAFKA_SASL_PASSWORD` or a file named by `KAFKA_SASL_PASSWORD_FILE`, never a flag. `run.sh` passes these environment variables through, so set them to use another stack; for a user other than `bench`, it needs the password in one of them.
+   - **Live feed options:** `-live-url` (default `ws://localhost:8000/v1/live`) and `-origin` (default `http://localhost:5173`). `ws://` is allowed only to localhost, since the first message carries the Firebase ID token; use `wss://` for any other host. With `run.sh`, set `LIVE_URL` and `LIVE_ORIGIN`.
+   - **Patients:** only alerts for patients whose IDs start with `eval-` or `evalb-` (the seeded ones) are recorded, so no other patient's ID lands in the committed results. `-patients` changes the prefixes; empty records every patient.
+   - **Failures:** alertwatch exits non-zero when:
+     - it can't connect, log in and describe the `alerts` topic within 15 s at the start (checked before the load starts; a user that may describe the topic but not read it fails at the first fetch instead, just after);
+     - reading the topic fails later with an error the client won't retry, such as lost access;
+     - the topic's partition leaders fail three checks in a row, made every 5 s with up to 10 s each (a broker down or unreachable for roughly 15–30 s);
+     - a last check, once the recording ends, fails, so an outage in the run's final seconds isn't missed;
+     - alerts arrived but none for the run's patients (`-patients` doesn't match the seeded prefix).
+
+     `run.sh` stops the load as soon as alertwatch exits, rather than running it to the end, and fails rather than writing a run without Kafka alerts. A shorter interruption mid-run isn't reported: the client reconnects and carries on from where it was, so its alerts arrive late and their recorded times include the gap. A live feed (`-token`) that drops mid-run is only logged, since the results rest on the Kafka side; check `alertwatch.log` for `live:` errors.
+   - **Ports:** `run.sh` expects the stack on its default host ports (Prometheus 9090, Kong 8000, Kafka 9094); see #9.
 4. **From `results/phase3-local`,** run each load:
    ```sh
    tools/run.sh 100
