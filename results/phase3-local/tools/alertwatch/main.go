@@ -42,6 +42,11 @@ type rec struct {
 	DetectedAt int64  `json:"detected_ns"`
 	RecordTS   int64  `json:"record_ns,omitempty"`
 	ReceivedAt int64  `json:"received_ns"`
+	// The rule's kind, which analyze.py names alerts other than the burst's
+	// by: e.g. "heart_rate", "critical" and, for a windowed rule, its length.
+	Metric   string  `json:"metric"`
+	Severity string  `json:"severity"`
+	WindowS  float64 `json:"window_s,omitempty"`
 }
 
 func of(src string, a *pulsesyncv1.Alert, recordTS, now time.Time) rec {
@@ -49,7 +54,12 @@ func of(src string, a *pulsesyncv1.Alert, recordTS, now time.Time) rec {
 	r := rec{Source: src, AlertID: a.GetAlertId(), PatientID: a.GetPatientId(),
 		SentAt: h.GetSentAt().AsTime().UnixNano(), IngestedAt: h.GetIngestedAt().AsTime().UnixNano(),
 		ConsumedAt: h.GetConsumedAt().AsTime().UnixNano(), DetectedAt: h.GetDetectedAt().AsTime().UnixNano(),
-		ReceivedAt: now.UnixNano()}
+		ReceivedAt: now.UnixNano(),
+		Metric:     strings.ToLower(strings.TrimPrefix(a.GetMetric().String(), "METRIC_")),
+		Severity:   strings.ToLower(strings.TrimPrefix(a.GetSeverity().String(), "SEVERITY_"))}
+	if w := a.GetWindow(); w != nil {
+		r.WindowS = w.AsDuration().Seconds()
+	}
 	if !recordTS.IsZero() {
 		r.RecordTS = recordTS.UnixNano()
 	}

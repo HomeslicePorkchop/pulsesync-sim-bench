@@ -18,7 +18,7 @@ Load and alert-latency runs against the backend's local compose stack (`make up`
 
 ## Results
 
-Client round trips are over every frame sent in the steady part of the run (11,000 to 550,000 frames). Alert latencies are over the alerts seen, 100 per run except `n5000` (35), so a p99 is close to the largest value.
+Client round trips are over every frame sent in the steady part of the run (11,000 to 550,000 frames). Alert latencies are over the burst's alerts, one per critical frame: 100 per run except `n5000` (35), so a p99 is close to the largest value. These runs had no other alerts.
 
 | Run | Devices | Accepted frames/s | Failed / 429 | Client round trip p50 / p99 | Alert, sent → `alerts` topic, p50 / p95 / p99 |
 |---|---|---|---|---|---|
@@ -64,7 +64,7 @@ Client round trips are over every frame sent in the steady part of the run (11,0
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
 - For each run, `<run>/`:
-  - `alerts.jsonl`: every alert seen, with its hop timestamps in ns;
+  - `alerts.jsonl`: every alert seen, with its hop timestamps in ns. Records made since #12 also name the alert's rule: `metric`, `severity` and, for a windowed rule, `window_s`;
   - `prom.jsonl`: the Prometheus query results;
   - `stats.jsonl`: `docker stats`, about every 7 s (each call takes about 2 s, then the script waits 5 s);
   - `window`: the run's start and end, in Unix seconds;
@@ -108,6 +108,8 @@ To run again, move the existing run directories away first: `run.sh` won't overw
    - In pulsesync-backend, get a token for a user on the staff list with `scripts/firebase-token.sh <email> <token file>`. Keep the token file outside this repo, or under `logs/`, which is gitignored. It's valid for an hour.
    - Then, from `results/phase3-local`, run `TAG=n1000ws tools/run.sh 1000 <token file>`.
 6. **From `results/phase3-local`,** summarize a run with `python3 tools/analyze.py <run>`, for example `python3 tools/analyze.py n100`. It finds the frame logs under `logs/phase3-local/<run>` itself. `run.sh` prints the command when it finishes.
+   - **Which alerts it times:** only the burst's. An alert belongs to the burst when its triggering frame (its `sent_ns`) is one of the burst's critical frames for that patient, as marked in the frame log. Only instant rules' alerts are timed, one per critical frame: the earliest detected. Windowed rules' alerts aren't, even when they cite a critical frame. The summary says how many of the critical frames raised one, and how many ingest accepted. It warns on stderr when a critical frame raised several alerts or a windowed one, when no alert matches any critical frame (frame logs from another run, say), and when no alert was recorded at all.
+   - **Other alerts** are counted by kind, not timed: for example `other device_connection warning: 100`. The current backend raises that alert for each device a few seconds after the simulator stops and the device goes silent, and its triggering frame is the device's last one. Windowed rules also fire seconds after their frame. Timed, these alerts would swamp the burst's in the quantiles. Records from before #12 have no kind, and are counted as `unknown (not recorded)`.
 7. **Remove the test patients afterwards.** Their devices must be deleted explicitly, since deleting a patient only unassigns its devices. Some of the telemetry may already be compressed, so lift TimescaleDB's decompression limit for that transaction:
    ```sql
    BEGIN;

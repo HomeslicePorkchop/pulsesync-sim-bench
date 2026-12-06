@@ -29,14 +29,48 @@ for l in open(f"{d}/prom.jsonl"):
     v = float(res[0]["value"][1]) if res else float('nan')
     if "q" in m: print(f"  prom {m['metric']:36s} q{m['q']:<5} {v*1000:9.2f} ms")
     else: print(f"  prom {m['metric']:36s} {v:9.2f}" + (" (count)" if m['metric']=='kong_429' else " /s"))
+# Latency figures cover only the burst's alerts: those whose triggering frame
+# (the alert's sent_ns, its frame's sent_at) is one of the burst's critical
+# frames for that patient, one alert per frame. Other alerts, such as a
+# disconnect alert when the simulator stops, are only counted, by kind.
+crit_frames = [f for f in frames if f.get("critical")]
+crit = {(f["patient_id"], f["sent_at_ns"]) for f in crit_frames}
+crit_ok = sum(f["status"] == 202 for f in crit_frames)
+def kind(r):
+    if "metric" not in r: return "unknown (not recorded)"
+    k = f"{r['metric']} {r.get('severity', 'unknown')}"
+    return k + (f", {r['window_s']:g} s window" if r.get("window_s") else "")
 al = [json.loads(l) for l in open(f"{d}/alerts.jsonl")]
 for src in ("kafka", "live"):
     a = {}
     for r in al:
         if r["source"] == src: a.setdefault(r["alert_id"], r)
     if not a: continue
-    a = list(a.values())
-    print(f"  alerts via {src}: {len(a)}")
+    # Only instant rules' alerts are timed (a windowed rule fires seconds after
+    # its frame). If a critical frame raised several, time the earliest
+    # detected; count the rest as others.
+    by_frame = collections.defaultdict(list)
+    windowed = 0
+    for r in a.values():
+        if (r["patient_id"], r["sent_ns"]) not in crit: continue
+        if r.get("window_s"): windowed += 1
+        else: by_frame[(r["patient_id"], r["sent_ns"])].append(r)
+    burst = [min(rs, key=lambda r: r["detected_ns"] or float("inf")) for rs in by_frame.values()]
+    timed = {id(r) for r in burst}
+    other = collections.Counter(kind(r) for r in a.values() if id(r) not in timed)
+    print(f"  alerts via {src}: {len(a)}; from the burst: {len(burst)} of {len(crit)} critical frames ({crit_ok} accepted); others: {sum(other.values())}")
+    for k, n in sorted(other.items()): print(f"    other {k}: {n}")
+    extra = sum(len(rs) - 1 for rs in by_frame.values())
+    if extra:
+        print(f"analyze.py: {src}: {extra} more alerts came from critical frames that had already raised one; "
+              "only one per frame is timed", file=sys.stderr)
+    if windowed:
+        print(f"analyze.py: {src}: {windowed} windowed alerts came from critical frames; they aren't timed", file=sys.stderr)
+    if not burst:
+        print(f"analyze.py: {src}: no alert matches a critical frame, so no latency is reported. "
+              f"Check that the frame logs in {raw} are this run's and mark critical frames, "
+              "and that the backend keeps sent_at to the nanosecond", file=sys.stderr)
+    a = burst
     ms = lambda x, y: [(r[y]-r[x])/1e6 for r in a if r[x] and r[y]]
     row("sent -> ingested", ms("sent_ns","ingested_ns"))
     row("ingested -> consumed (Kafka->workers)", ms("ingested_ns","consumed_ns"))
@@ -44,6 +78,9 @@ for src in ("kafka", "live"):
     if src == "kafka": row("detected -> on alerts topic (watcher)", ms("detected_ns","received_ns"))
     else: row("detected -> received on WebSocket", ms("detected_ns","received_ns"))
     row("END TO END sent -> " + ("alerts topic" if src=="kafka" else "dashboard WS"), ms("sent_ns","received_ns"))
+if crit and not any(r["source"] in ("kafka", "live") for r in al):
+    print(f"analyze.py: no alerts were recorded, though {len(crit)} critical frames were sent. "
+          "Check alertwatch.log", file=sys.stderr)
 st = collections.defaultdict(list)
 for l in open(f"{d}/stats.jsonl"):
     s = json.loads(l); st[s["Name"].replace("pulsesync-","")].append(s)
