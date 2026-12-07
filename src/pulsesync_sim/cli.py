@@ -43,6 +43,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--frame-log", type=Path,
                    help="JSON Lines log of every frame sent (default: logs/frames-<UTC time>.jsonl)")
     p.add_argument("--duration", type=float, help="stop after this many seconds (default: run until Ctrl-C)")
+    p.add_argument("--ramp", type=float, default=0.0, metavar="SECONDS",
+                   help="spread the devices' first frames, and so their connections, over this many "
+                   "seconds instead of one period (default: %(default)s)")
     p.add_argument("--burst", type=int, metavar="N", help="inject N critical frames at startup")
     p.add_argument("--burst-interval", type=float, default=1.0, metavar="SECONDS",
                    help="spacing between burst frames (default: %(default)s)")
@@ -64,6 +67,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error(f"--burst must be between 1 and {MAX_CRITICAL_COUNT}")
     if not (math.isfinite(args.burst_interval) and args.burst_interval >= 0):
         p.error("--burst-interval must be a non-negative finite number")
+    if not (math.isfinite(args.ramp) and args.ramp >= 0):
+        p.error("--ramp must be a non-negative finite number")
     return args
 
 
@@ -86,6 +91,7 @@ async def run(args: argparse.Namespace) -> None:
         timeout_s=args.timeout,
         device_prefix=args.device_prefix,
         seed=args.seed,
+        ramp_s=args.ramp,
     )
     frame_log_path = args.frame_log or Path("logs") / (
         f"frames-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S.%fZ')}.jsonl"

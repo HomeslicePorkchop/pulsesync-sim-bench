@@ -8,7 +8,7 @@ Load and alert-latency runs against the backend's local compose stack (`make up`
   - Kong 3.9.4;
   - ingest, persist, workers and the API, one instance of each;
   - Kafka (12 telemetry partitions), Redis and TimescaleDB.
-- **Load:** N simulated devices, each sending one frame per second through Kong. 30 s into each run, 100 critical frames go out 0.5 s apart, one per patient (SpO2 82–86 %, below the default instant SpO2 < 90 critical rule), so none is suppressed as a repeat. Each run lasts 130 s. Rates and client round trips leave out the first 20 s.
+- **Load:** N simulated devices, each sending one frame per second through Kong. 30 s into each run, 100 critical frames go out 0.5 s apart, one per patient (SpO2 82–86 %, below the default instant SpO2 < 90 critical rule), so none is suppressed as a repeat. Each run lasts 130 s. Rates and client round trips leave out the first 20 s. With more than 1,000 devices per simulator, `run.sh` first ramps up for 30 s (`SIM_RAMP`, #16): each device's first frame comes at a random point in the ramp, so the simulator doesn't open thousands of connections at once. The run, the burst, the steady part and the Prometheus window then start after it. The runs committed here had no ramp.
 - **Alert timing:** each alert carries the hop timestamps of its triggering frame:
   - `sent_at`, from the simulator;
   - `ingested_at`, from ingest;
@@ -77,7 +77,7 @@ pulsesync-backend's `make cloud-up` (#15) creates a sim VM next to the deploymen
    set -a; . ~/.pulsesync/cloud.env; set +a
    TAG=gcp-n1000 tools/run.sh 1000
    ```
-   Give each cloud run a `TAG` of its own: the local results committed here (`n100`, `n1000`, …) come with the repo, and `run.sh` never writes over a run. The results land in `~/pulsesync-sim-bench/results/phase3-local/<TAG>` on the VM; copy them back with `gcloud compute scp --recurse`.
+   Give each cloud run a `TAG` of its own: the local results committed here (`n100`, `n1000`, …) come with the repo, and `run.sh` never writes over a run. Runs of over 1,000 devices per simulator ramp up for 30 s first (`SIM_RAMP`; set it to 0 for none): without it, 5,000 devices opening connections to the load balancer at once timed out for the first ~40 s (#16). The results land in `~/pulsesync-sim-bench/results/phase3-local/<TAG>` on the VM; copy them back with `gcloud compute scp --recurse`.
 3. **For the live feed,** get a staff user's token on your machine (pulsesync-backend's `scripts/firebase-token.sh`), copy the token file into `~/.pulsesync/` on the sim VM (only you can read that directory; elsewhere, `chmod 600` it), pass it as `run.sh`'s second argument, and delete it after the run. It's valid for an hour. `LIVE_ORIGIN` is the hosted dashboard's, which the deployment's API allows.
 4. **After each run,** once the backlog has drained (the workers' consumer lag back to 0 in Grafana, a few seconds after the run), clear the devices' heartbeat state on the data VM (see `tools/clear-heartbeats.sh`'s header for the commands). Cleared earlier, frames still in the backlog would record the devices again.
 

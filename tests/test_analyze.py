@@ -21,13 +21,13 @@ def alert(aid, pid, sent, e2e_ms, **kind):
             "received_ns": sent + e2e_ms * MS, **kind}
 
 
-def run(tmp_path, frames, alerts):
+def run(tmp_path, frames, alerts, window="0 1"):
     res, raw = tmp_path / "res", tmp_path / "raw"
     res.mkdir()
     raw.mkdir()
     (raw / "frames.jsonl").write_text("".join(json.dumps(f) + "\n" for f in frames))
     (res / "alerts.jsonl").write_text("".join(json.dumps(a) + "\n" for a in alerts))
-    (res / "window").write_text("0 1\n")
+    (res / "window").write_text(window + "\n")
     (res / "prom.jsonl").write_text("")
     (res / "stats.jsonl").write_text("")
     out = subprocess.run([sys.executable, "-I", str(ANALYZE), str(res), str(raw)],
@@ -142,3 +142,27 @@ def test_no_alerts_at_all_is_reported(tmp_path):
     out, err = run(tmp_path, frames, [])
     assert "alerts via" not in out
     assert "no alerts were recorded, though 1 critical frames were sent" in err
+
+
+def rate(out):
+    m = re.search(r"steady-state accepted rate: ([\d.]+) frames/s over (\d+) s", out)
+    return float(m[1]), int(m[2])
+
+
+def test_the_steady_part_leaves_out_the_ramp(tmp_path):
+    # 60 s of frames, 10 a second; all rejected during a 30 s ramp-up (#16),
+    # accepted after. Without the ramp, the steady part (from 20 s in) would
+    # include 10 s of rejected frames.
+    t0 = 7_000_000_000_000
+    frames = [frame("eval-pat-00001", t0 + i * 100 * MS, status=503 if i < 300 else 202) for i in range(600)]
+    out, _ = run(tmp_path, frames, [], window="0 60 30")
+    accepted, span = rate(out)
+    assert span == 10
+    assert abs(accepted - 10.0) < 1.0
+
+
+def test_an_old_window_has_no_ramp(tmp_path):
+    t0 = 7_000_000_000_000
+    frames = [frame("eval-pat-00001", t0 + i * 100 * MS) for i in range(600)]
+    out, _ = run(tmp_path, frames, [], window="0 60")
+    assert rate(out)[1] == 40

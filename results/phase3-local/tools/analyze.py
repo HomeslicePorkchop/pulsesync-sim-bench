@@ -13,10 +13,13 @@ repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 raw = sys.argv[2] if len(sys.argv) > 2 else os.path.join(repo, "logs", "phase3-local", os.path.basename(d))
 if not glob.glob(f"{raw}/frames*.jsonl"):
     sys.exit(f"analyze.py: no frame logs in {raw}")
-start, end = map(int, open(f"{d}/window").read().split())
+# start, end and, since #16, the ramp-up's seconds, which the steady part
+# leaves out too.
+start, end, *rest = map(int, open(f"{d}/window").read().split())
+ramp = rest[0] if rest else 0
 frames = [json.loads(l) for fn in glob.glob(f"{raw}/frames*.jsonl") for l in open(fn)]
 t0 = min(f["sent_at_ns"] for f in frames)
-steady = [f for f in frames if f["sent_at_ns"] - t0 >= 20e9]
+steady = [f for f in frames if f["sent_at_ns"] - t0 >= (20 + ramp) * 1e9]
 span = (max(f["sent_at_ns"] for f in steady) - min(f["sent_at_ns"] for f in steady)) / 1e9
 ok = [f for f in steady if f["status"] == 202]
 codes = collections.Counter(f["status"] for f in frames)

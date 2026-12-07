@@ -12,13 +12,15 @@ def test_defaults() -> None:
     assert args.devices == 100
     assert args.rate == 1.0
     assert args.control_host == "127.0.0.1"
+    assert args.ramp == 0.0
 
 
 @pytest.mark.parametrize(
     "argv",
     [["--devices", "0"], ["--rate", "0"], ["--rate", "nan"], ["--rate", "inf"], ["--timeout", "0"],
      ["--timeout", "nan"], ["--duration", "0"], ["--duration", "nan"], ["--burst", "0"],
-     ["--burst", "1000001"], ["--burst-interval", "-1"], ["--burst-interval", "nan"]],
+     ["--burst", "1000001"], ["--burst-interval", "-1"], ["--burst-interval", "nan"],
+     ["--ramp", "-1"], ["--ramp", "nan"], ["--ramp", "inf"]],
 )
 def test_rejects_invalid_args(argv: list[str]) -> None:
     with pytest.raises(SystemExit):
