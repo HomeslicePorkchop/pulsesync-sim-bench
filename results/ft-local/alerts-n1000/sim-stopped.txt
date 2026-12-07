@@ -1,0 +1,1 @@
+sim-1 {'devices': 1000, 'rate_hz': 1.0, 'silent': [], 'pending_critical': 0, 'bursts_running': 0, 'sent': 198987, 'accepted': 198738, 'failed': 249, 'critical_sent': 100}

@@ -1,0 +1,14 @@
+{
+ "component": "postgres",
+ "container": "ps141-timescaledb-1-1",
+ "start_ns": 1796638516784043069,
+ "stopped_ns": 1796638558334834451,
+ "stop_returned_ns": 1796638560704132833,
+ "restarted_ns": 1796638733582052210,
+ "recovered_ns": 1796638740556539490,
+ "fault_at_s": 40,
+ "burst_at_s": 30,
+ "duration_s": 200,
+ "devices": 1000,
+ "procs": 1
+}

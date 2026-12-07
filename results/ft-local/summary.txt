@@ -1,0 +1,992 @@
+none-n100: none, 100 devices, 130 s
+  frames sent 13000, accepted 13000, failed 0  (status {'202': 13000})
+  stored in TimescaleDB: 13000 of the 13000 accepted frames
+  round trip steady: p50 6.49 ms, p99 52.70 ms (n=11012)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  alerts topic: 200 records for 200 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 7.4 ms, p50 11.5 ms, p99 50.9 ms, max 86.2 ms
+  pushes: 200 for 200 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 200 on the topic
+  dispatched: 200 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 121 records
+  disconnect alerts for this run's devices: 100, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 2 of 110 seconds (seconds from the start):
+    64: 333 ms, 69: 289 ms
+  steady-state accepted rate: 100.0 frames/s over 110 s
+  client RTT sim->Kong->ingest (202)     n= 10999  p50=    6.49  p95=   16.00  p99=   52.80  max=  360.59 ms
+  prom ingest_produce_duration_seconds      q0.5        3.95 ms
+  prom workers_consume_delay_seconds        q0.5        4.10 ms
+  prom workers_detect_delay_seconds         q0.5        0.96 ms
+  prom workers_batch_duration_seconds       q0.5        3.80 ms
+  prom persist_batch_duration_seconds       q0.5        4.11 ms
+  prom api_live_delay_seconds               q0.5        3.23 ms
+  prom ingest_produce_duration_seconds      q0.95       9.93 ms
+  prom workers_consume_delay_seconds        q0.95      15.47 ms
+  prom workers_detect_delay_seconds         q0.95       4.32 ms
+  prom workers_batch_duration_seconds       q0.95       9.41 ms
+  prom persist_batch_duration_seconds       q0.95      12.71 ms
+  prom api_live_delay_seconds               q0.95       9.95 ms
+  prom ingest_produce_duration_seconds      q0.99      31.58 ms
+  prom workers_consume_delay_seconds        q0.99      45.04 ms
+  prom workers_detect_delay_seconds         q0.99       8.32 ms
+  prom workers_batch_duration_seconds       q0.99      18.91 ms
+  prom persist_batch_duration_seconds       q0.99      42.64 ms
+  prom api_live_delay_seconds               q0.99      29.20 ms
+  prom ingest_frames_accepted_total            100.01 /s
+  prom persist_rows_inserted_total             100.01 /s
+  prom workers_frames_windowed_total           100.01 /s
+  prom workers_alerts_total                      0.92 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 200; from the burst: 100 of 100 critical frames (100 accepted); others: 100
+    other device_connection warning: 100
+  sent -> ingested                       n=   100  p50=    1.64  p95=    5.32  p99=    9.26  max=   73.20 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=    4.33  p95=   20.11  p99=   29.19  max=   30.54 ms
+  consumed -> detected (rules)           n=   100  p50=    0.98  p95=    3.36  p99=    6.23  max=    7.23 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=    3.04  p95=   12.00  p99=   17.94  max=   19.31 ms
+  END TO END sent -> alerts topic        n=   100  p50=   11.51  p95=   34.41  p99=   50.92  max=   86.22 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.8 /    2.5   50.08MiB
+    ps141-alerts-1                  1.3 /    3.9   15.26MiB
+    ps141-alerts-2                  1.5 /    3.9   31.85MiB
+    ps141-api-1                     5.3 /    7.8   35.82MiB
+    ps141-api-2                     5.2 /    8.2   36.04MiB
+    ps141-etcd-1-1                  5.1 /   10.2   64.39MiB
+    ps141-etcd-2-1                  2.3 /    9.6   28.86MiB
+    ps141-etcd-3-1                  4.6 /   10.4   29.36MiB
+    ps141-grafana-1                 1.5 /    3.9   734.5MiB
+    ps141-ingest-1                  4.9 /    7.8   15.89MiB
+    ps141-ingest-2                  5.0 /    8.3   43.12MiB
+    ps141-kafka-1-1                33.7 /  132.0   780.7MiB
+    ps141-kafka-2-1                25.1 /  160.8   893.8MiB
+    ps141-kafka-3-1                36.4 /  230.7   1014MiB
+    ps141-kong-3                   12.7 /   31.6   1.602GiB
+    ps141-kong-4                   12.8 /   30.0   1.635GiB
+    ps141-lb-1                      3.9 /    7.1   189.9MiB
+    ps141-persist-1                 5.8 /    9.4   13.78MiB
+    ps141-persist-2                 6.2 /   11.1   29.09MiB
+    ps141-prometheus-1              1.6 /    3.9   183.3MiB
+    ps141-redis-1                   9.1 /   14.4   31.19MiB
+    ps141-redis-ratelimit-1         1.6 /    4.1   30.73MiB
+    ps141-redis-replica-1           4.0 /    8.2   24.07MiB
+    ps141-redis-sentinel-1-1        1.2 /    3.9   5.344MiB
+    ps141-redis-sentinel-2-1        0.5 /    3.3   6.129MiB
+    ps141-redis-sentinel-3-1        1.4 /    3.9   6.512MiB
+    ps141-timescaledb-1-1           7.5 /   11.3   796.9MiB
+    ps141-timescaledb-2-1           3.9 /    7.3   431.1MiB
+    ps141-workers-1                 8.7 /   12.9   13.46MiB
+    ps141-workers-2                 9.0 /   14.2   21.42MiB
+
+none-n1000: none, 1000 devices, 130 s
+  frames sent 129996, accepted 129996, failed 0  (status {'202': 129996})
+  stored in TimescaleDB: 129996 of the 129996 accepted frames
+  round trip steady: p50 16.52 ms, p99 140.85 ms (n=110182)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 16.0 ms, p50 58.1 ms, p99 247.1 ms, max 320.4 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 181 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 1 of 110 seconds (seconds from the start):
+    55: 373 ms
+  steady-state accepted rate: 1000.1 frames/s over 110 s
+  client RTT sim->Kong->ingest (202)     n=109991  p50=   16.49  p95=   82.55  p99=  140.91  max=  453.68 ms
+  prom ingest_produce_duration_seconds      q0.5       12.18 ms
+  prom workers_consume_delay_seconds        q0.5       35.41 ms
+  prom workers_detect_delay_seconds         q0.5        3.10 ms
+  prom workers_batch_duration_seconds       q0.5       10.11 ms
+  prom persist_batch_duration_seconds       q0.5        9.14 ms
+  prom api_live_delay_seconds               q0.5       13.99 ms
+  prom ingest_produce_duration_seconds      q0.95      79.00 ms
+  prom workers_consume_delay_seconds        q0.95     133.24 ms
+  prom workers_detect_delay_seconds         q0.95      16.67 ms
+  prom workers_batch_duration_seconds       q0.95      40.03 ms
+  prom persist_batch_duration_seconds       q0.95      30.59 ms
+  prom api_live_delay_seconds               q0.95      81.56 ms
+  prom ingest_produce_duration_seconds      q0.99     132.65 ms
+  prom workers_consume_delay_seconds        q0.99     195.72 ms
+  prom workers_detect_delay_seconds         q0.99      40.00 ms
+  prom workers_batch_duration_seconds       q0.99      49.78 ms
+  prom persist_batch_duration_seconds       q0.99      48.08 ms
+  prom api_live_delay_seconds               q0.99     161.99 ms
+  prom ingest_frames_accepted_total           1000.07 /s
+  prom persist_rows_inserted_total            1000.04 /s
+  prom workers_frames_windowed_total           999.98 /s
+  prom workers_alerts_total                      0.95 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.52  p95=   16.20  p99=   31.77  max=   35.32 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   38.52  p95=  137.78  p99=  207.23  max=  247.97 ms
+  consumed -> detected (rules)           n=   100  p50=    2.56  p95=   13.81  p99=   29.75  max=   32.00 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   11.09  p95=   35.71  p99=   59.12  max=  101.07 ms
+  END TO END sent -> alerts topic        n=   100  p50=   58.05  p95=  189.89  p99=  247.07  max=  320.43 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.5 /    2.9   47.73MiB
+    ps141-alerts-1                  1.3 /    4.0   10.57MiB
+    ps141-alerts-2                  1.5 /    4.4   29.68MiB
+    ps141-api-1                    22.8 /   29.6   23.12MiB
+    ps141-api-2                    23.2 /   29.4   26.48MiB
+    ps141-etcd-1-1                  3.4 /   10.6   64.66MiB
+    ps141-etcd-2-1                  4.5 /   12.2   29.52MiB
+    ps141-etcd-3-1                  5.0 /   10.5   25.91MiB
+    ps141-grafana-1                 1.9 /    6.0   739.5MiB
+    ps141-ingest-1                 22.5 /   28.0   17.84MiB
+    ps141-ingest-2                 22.3 /   28.2   43.13MiB
+    ps141-kafka-1-1                91.5 /  176.9   798.6MiB
+    ps141-kafka-2-1                77.2 /  174.2   957.8MiB
+    ps141-kafka-3-1                89.4 /  179.3   1.033GiB
+    ps141-kong-3                   83.2 /  111.6   1.61GiB
+    ps141-kong-4                   86.2 /  116.0   1.634GiB
+    ps141-lb-1                     21.0 /   27.6   186.3MiB
+    ps141-persist-1                13.9 /   23.1   12.69MiB
+    ps141-persist-2                13.9 /   18.8   28.73MiB
+    ps141-prometheus-1              1.7 /    5.3   185.7MiB
+    ps141-redis-1                  22.5 /   42.0   41.42MiB
+    ps141-redis-ratelimit-1         9.1 /   12.5   31.06MiB
+    ps141-redis-replica-1           8.8 /   24.0   34.14MiB
+    ps141-redis-sentinel-1-1        1.4 /    4.5   5.594MiB
+    ps141-redis-sentinel-2-1        1.5 /    4.5   5.879MiB
+    ps141-redis-sentinel-3-1        1.0 /    4.5   6.262MiB
+    ps141-timescaledb-1-1          16.3 /   22.0   838.3MiB
+    ps141-timescaledb-2-1           8.2 /   13.1   503.9MiB
+    ps141-workers-1                21.2 /   29.3   16.49MiB
+    ps141-workers-2                20.7 /   31.5   21.04MiB
+
+kafka-n1000: kafka (ps141-kafka-1-1 stopped 40.4 s in; docker stop took 3.5 s), 1000 devices, 200 s
+  frames sent 199995, accepted 199995, failed 0  (status {'202': 199995})
+  while stopped: sent 159804, accepted 159804, failed 0  (status {'202': 159804})
+  stored in TimescaleDB: 199995 of the 199995 accepted frames
+  round trip before the stop: p50 18.96 ms, p99 125.24 ms (n=20381)
+  round trip while stopped:     p50 10.23 ms, p99 99.29 ms (n=159804)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 6 / 0, after it 74 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 8.5 ms, p50 30.8 ms, p99 468.4 ms, max 674.2 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 722 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 2 of 179 seconds (seconds from the stop):
+    0: 305 ms, 124: 378 ms
+  slowdown after the stop: from 0 s to 1 s (1 slow seconds); 1 other slow seconds after the stop; worst per-second p99 while stopped 378 ms
+  after the restart, whole and redundant again within 19 s
+  steady-state accepted rate: 1000.1 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179990  p50=   10.79  p95=   54.01  p99=  106.31  max=  405.88 ms
+  prom ingest_produce_duration_seconds      q0.5        7.79 ms
+  prom workers_consume_delay_seconds        q0.5       18.02 ms
+  prom workers_detect_delay_seconds         q0.5        1.91 ms
+  prom workers_batch_duration_seconds       q0.5        6.56 ms
+  prom persist_batch_duration_seconds       q0.5        8.32 ms
+  prom api_live_delay_seconds               q0.5        8.27 ms
+  prom ingest_produce_duration_seconds      q0.95      46.66 ms
+  prom workers_consume_delay_seconds        q0.95      86.14 ms
+  prom workers_detect_delay_seconds         q0.95      10.00 ms
+  prom workers_batch_duration_seconds       q0.95      18.73 ms
+  prom persist_batch_duration_seconds       q0.95      19.38 ms
+  prom api_live_delay_seconds               q0.95      47.36 ms
+  prom ingest_produce_duration_seconds      q0.99      94.57 ms
+  prom workers_consume_delay_seconds        q0.99     193.41 ms
+  prom workers_detect_delay_seconds         q0.99      20.00 ms
+  prom workers_batch_duration_seconds       q0.99      41.43 ms
+  prom persist_batch_duration_seconds       q0.99      42.74 ms
+  prom api_live_delay_seconds               q0.99      96.52 ms
+  prom ingest_frames_accepted_total           1000.27 /s
+  prom persist_rows_inserted_total            1000.09 /s
+  prom workers_frames_windowed_total          1000.13 /s
+  prom workers_alerts_total                      0.57 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.04  p95=    9.28  p99=   19.65  max=   22.98 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   19.06  p95=   85.52  p99=  384.63  max=  631.58 ms
+  consumed -> detected (rules)           n=   100  p50=    1.91  p95=    6.62  p99=   18.07  max=   42.53 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=    6.50  p95=   37.98  p99=   65.11  max=  228.38 ms
+  END TO END sent -> alerts topic        n=   100  p50=   30.84  p95=  123.80  p99=  468.36  max=  674.22 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.6 /    3.2   49.22MiB
+    ps141-alerts-1                  1.2 /    3.9   11.16MiB
+    ps141-alerts-2                  1.5 /    4.1   35.52MiB
+    ps141-api-1                    25.8 /   31.4   25.98MiB
+    ps141-api-2                    25.1 /   32.1   27.06MiB
+    ps141-etcd-1-1                  3.2 /   10.8   65.45MiB
+    ps141-etcd-2-1                  2.7 /   12.0   29.46MiB
+    ps141-etcd-3-1                  3.7 /   11.4   25.9MiB
+    ps141-grafana-1                 2.1 /    5.7   747.3MiB
+    ps141-ingest-1                 23.5 /   29.5   19.34MiB
+    ps141-ingest-2                 23.2 /   28.3   46.85MiB
+    ps141-kafka-1-1                78.9 /   89.5   820.9MiB
+    ps141-kafka-2-1               100.8 /  202.2   988.8MiB
+    ps141-kafka-3-1               114.1 /  204.3   1.073GiB
+    ps141-kong-3                   86.9 /  112.5   1.614GiB
+    ps141-kong-4                   85.5 /  104.1   1.634GiB
+    ps141-lb-1                     22.0 /   28.1   181.1MiB
+    ps141-persist-1                15.1 /   21.7   11.64MiB
+    ps141-persist-2                15.8 /   23.6   27.84MiB
+    ps141-prometheus-1              1.8 /    4.3   184.3MiB
+    ps141-redis-1                  29.0 /   38.3   41.78MiB
+    ps141-redis-ratelimit-1         9.1 /   12.5   31.02MiB
+    ps141-redis-replica-1          11.8 /   17.3   34.59MiB
+    ps141-redis-sentinel-1-1        1.1 /    4.4   5.84MiB
+    ps141-redis-sentinel-2-1        1.1 /    4.5   6.367MiB
+    ps141-redis-sentinel-3-1        1.1 /    4.6   10.68MiB
+    ps141-timescaledb-1-1          18.9 /   28.2   891MiB
+    ps141-timescaledb-2-1           9.3 /   16.1   625.7MiB
+    ps141-workers-1                26.6 /   40.1   15.87MiB
+    ps141-workers-2                27.3 /   38.8   21.24MiB
+
+redis-n1000: redis (ps141-redis-1 stopped 40.7 s in; docker stop took 1.0 s), 1000 devices, 200 s
+  frames sent 198978, accepted 198978, failed 0  (status {'202': 198978})
+  while stopped: sent 158460, accepted 158460, failed 0  (status {'202': 158460})
+  stored in TimescaleDB: 198978 of the 198978 accepted frames
+  round trip before the stop: p50 24.07 ms, p99 174.66 ms (n=20704)
+  round trip while stopped:     p50 64.21 ms, p99 394.37 ms (n=158460)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 3 / 0, after it 77 / 0
+  alerts topic: 1102 records for 1100 alert IDs; republished: 2 (eval-pat-00022 spo2 x2, eval-pat-00094 spo2 x2)
+  burst alert latency, sent -> alerts topic: min 13.3 ms, p50 90.8 ms, p99 11146.4 ms, max 11549.9 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 13804 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 31 of 179 seconds (seconds from the stop):
+    36: 2621 ms, 37: 1900 ms, 38: 462 ms, 39: 294 ms, 50: 321 ms, 51: 340 ms, 52: 491 ms, 53: 308 ms, 56: 298 ms, 58: 285 ms, 60: 342 ms, 65: 493 ms, 71: 292 ms, 75: 429 ms, 76: 290 ms, 81: 339 ms, 83: 290 ms, 84: 308 ms, 90: 411 ms, 91: 368 ms, 115: 301 ms, 119: 306 ms, 132: 304 ms, 133: 291 ms, 137: 329 ms, 138: 388 ms, 141: 310 ms, 151: 366 ms, 153: 321 ms, 154: 297 ms, 155: 282 ms
+  slowdown after the stop: from 36 s to 40 s (4 slow seconds); 27 other slow seconds after the stop; worst per-second p99 while stopped 2621 ms
+  after the restart, whole and redundant again within 17 s
+  steady-state accepted rate: 996.4 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=178973  p50=   57.95  p95=  218.94  p99=  371.76  max= 2710.08 ms
+  prom ingest_produce_duration_seconds      q0.5       35.24 ms
+  prom workers_consume_delay_seconds        q0.5       81.22 ms
+  prom workers_detect_delay_seconds         q0.5        3.80 ms
+  prom workers_batch_duration_seconds       q0.5        8.66 ms
+  prom persist_batch_duration_seconds       q0.5       10.28 ms
+  prom api_live_delay_seconds               q0.5       37.42 ms
+  prom ingest_produce_duration_seconds      q0.95     103.88 ms
+  prom workers_consume_delay_seconds        q0.95    2975.61 ms
+  prom workers_detect_delay_seconds         q0.95      99.69 ms
+  prom workers_batch_duration_seconds       q0.95      44.45 ms
+  prom persist_batch_duration_seconds       q0.95      38.63 ms
+  prom api_live_delay_seconds               q0.95     127.98 ms
+  prom ingest_produce_duration_seconds      q0.99     194.21 ms
+  prom workers_consume_delay_seconds        q0.99    9325.88 ms
+  prom workers_detect_delay_seconds         q0.99     199.50 ms
+  prom workers_batch_duration_seconds       q0.99      89.15 ms
+  prom persist_batch_duration_seconds       q0.99      54.78 ms
+  prom api_live_delay_seconds               q0.99     238.78 ms
+  prom ingest_frames_accepted_total            994.86 /s
+  prom persist_rows_inserted_total             994.20 /s
+  prom workers_frames_windowed_total           993.99 /s
+  prom workers_alerts_total                      0.58 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.13  p95=   24.35  p99=   89.80  max=  285.80 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   57.21  p95= 8053.59  p99=10781.76  max=11332.41 ms
+  consumed -> detected (rules)           n=   100  p50=    2.81  p95=   88.09  p99=  128.19  max=  128.19 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   10.47  p95=  236.59  p99=  281.58  max=  282.33 ms
+  END TO END sent -> alerts topic        n=   100  p50=   90.82  p95= 8300.00  p99=11146.42  max=11549.93 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.5 /    2.9   57.86MiB
+    ps141-alerts-1                  2.2 /   12.7   9.883MiB
+    ps141-alerts-2                  1.4 /    7.6   27.92MiB
+    ps141-api-1                    16.5 /   31.4   24.16MiB
+    ps141-api-2                    16.3 /   29.9   26.41MiB
+    ps141-etcd-1-1                  3.9 /   10.8   66.06MiB
+    ps141-etcd-2-1                  3.4 /   12.8   29.24MiB
+    ps141-etcd-3-1                  2.6 /   10.7   25.96MiB
+    ps141-grafana-1                 1.6 /    4.0   741MiB
+    ps141-ingest-1                 17.3 /   27.4   29.02MiB
+    ps141-ingest-2                 17.0 /   27.7   54.95MiB
+    ps141-kafka-1-1                29.4 /  146.5   657.3MiB
+    ps141-kafka-2-1                73.5 /  189.1   910.6MiB
+    ps141-kafka-3-1                77.3 /  195.2   1.08GiB
+    ps141-kong-3                   71.3 /  108.0   1.622GiB
+    ps141-kong-4                   69.7 /   96.7   1.64GiB
+    ps141-lb-1                     19.1 /   28.2   84.31MiB
+    ps141-persist-1                 9.1 /   19.8   12.29MiB
+    ps141-persist-2                 8.9 /   20.6   28.47MiB
+    ps141-prometheus-1              1.3 /    4.1   186.7MiB
+    ps141-redis-1                  21.1 /   28.4   0B
+    ps141-redis-ratelimit-1         7.9 /   14.0   32.33MiB
+    ps141-redis-replica-1          15.3 /   31.1   35.33MiB
+    ps141-redis-sentinel-1-1        1.5 /    4.3   5.535MiB
+    ps141-redis-sentinel-2-1        1.9 /    4.6   6.742MiB
+    ps141-redis-sentinel-3-1        0.9 /    4.9   6.191MiB
+    ps141-timescaledb-1-1          12.7 /   23.6   902.2MiB
+    ps141-timescaledb-2-1           7.0 /   13.2   627.9MiB
+    ps141-workers-1                17.0 /   39.5   14.71MiB
+    ps141-workers-2                15.9 /   29.8   20.59MiB
+
+postgres-n1000: postgres (ps141-timescaledb-1-1 stopped 41.6 s in; docker stop took 2.4 s), 1000 devices, 200 s
+  frames sent 199996, accepted 199996, failed 0  (status {'202': 199996})
+  while stopped: sent 158597, accepted 158597, failed 0  (status {'202': 158597})
+  stored in TimescaleDB: 199996 of the 199996 accepted frames
+  round trip before the stop: p50 13.65 ms, p99 104.60 ms (n=21557)
+  round trip while stopped:     p50 12.77 ms, p99 99.83 ms (n=158597)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 23 / 0, while docker stop ran 3 / 0, after it 74 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 11.8 ms, p50 34.2 ms, p99 108.5 ms, max 127.0 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 212 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 0 of 179 seconds (seconds from the stop):
+    none
+  slowdown after the stop: none within 60 s; 0 other slow seconds after the stop; worst per-second p99 while stopped 255 ms
+  after the restart, whole and redundant again within 7 s
+  steady-state accepted rate: 1000.1 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179994  p50=   12.86  p95=   60.03  p99=  100.27  max=  281.81 ms
+  prom ingest_produce_duration_seconds      q0.5        9.43 ms
+  prom workers_consume_delay_seconds        q0.5       21.09 ms
+  prom workers_detect_delay_seconds         q0.5        1.78 ms
+  prom workers_batch_duration_seconds       q0.5        7.51 ms
+  prom persist_batch_duration_seconds       q0.5        7.27 ms
+  prom api_live_delay_seconds               q0.5        9.79 ms
+  prom ingest_produce_duration_seconds      q0.95      53.23 ms
+  prom workers_consume_delay_seconds        q0.95      86.86 ms
+  prom workers_detect_delay_seconds         q0.95       7.14 ms
+  prom workers_batch_duration_seconds       q0.95      18.94 ms
+  prom persist_batch_duration_seconds       q0.95      18.56 ms
+  prom api_live_delay_seconds               q0.95      57.05 ms
+  prom ingest_produce_duration_seconds      q0.99      94.71 ms
+  prom workers_consume_delay_seconds        q0.99     154.91 ms
+  prom workers_detect_delay_seconds         q0.99      10.00 ms
+  prom workers_batch_duration_seconds       q0.99      40.25 ms
+  prom persist_batch_duration_seconds       q0.99      37.83 ms
+  prom api_live_delay_seconds               q0.99      95.90 ms
+  prom ingest_frames_accepted_total            999.97 /s
+  prom persist_rows_inserted_total            1000.03 /s
+  prom workers_frames_windowed_total           999.75 /s
+  prom workers_alerts_total                      0.57 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.10  p95=    5.51  p99=   11.98  max=   17.78 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   21.34  p95=   53.45  p99=   90.32  max=   92.35 ms
+  consumed -> detected (rules)           n=   100  p50=    1.71  p95=    6.20  p99=    8.03  max=   10.30 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=    7.17  p95=   20.29  p99=   27.51  max=   31.76 ms
+  END TO END sent -> alerts topic        n=   100  p50=   34.23  p95=   77.63  p99=  108.50  max=  127.00 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.7 /    3.0   55.48MiB
+    ps141-alerts-1                  1.1 /    4.6   10.71MiB
+    ps141-alerts-2                  1.3 /    4.2   31.22MiB
+    ps141-api-1                    24.7 /   30.4   24.06MiB
+    ps141-api-2                    24.7 /   29.6   27.99MiB
+    ps141-etcd-1-1                  3.7 /   10.4   65.06MiB
+    ps141-etcd-2-1                  3.7 /   12.2   29.51MiB
+    ps141-etcd-3-1                  3.3 /   10.8   26.21MiB
+    ps141-grafana-1                 2.2 /    6.3   737.3MiB
+    ps141-ingest-1                 23.0 /   28.1   19.7MiB
+    ps141-ingest-2                 22.7 /   27.4   45.56MiB
+    ps141-kafka-1-1                40.2 /  156.8   619.2MiB
+    ps141-kafka-2-1               113.0 /  225.1   921.1MiB
+    ps141-kafka-3-1               127.7 /  243.3   1024MiB
+    ps141-kong-3                   89.3 /  113.0   1.63GiB
+    ps141-kong-4                   85.2 /  110.2   1.634GiB
+    ps141-lb-1                     21.6 /   26.0   82.48MiB
+    ps141-persist-1                15.6 /   22.8   12.36MiB
+    ps141-persist-2                16.1 /   24.8   28.7MiB
+    ps141-prometheus-1              1.7 /    4.3   185.9MiB
+    ps141-redis-1                  12.0 /   20.8   31.31MiB
+    ps141-redis-ratelimit-1         9.4 /   12.7   31.5MiB
+    ps141-redis-replica-1          27.4 /   36.0   35.11MiB
+    ps141-redis-sentinel-1-1        1.4 /    5.0   6.527MiB
+    ps141-redis-sentinel-2-1        1.2 /    4.4   7.004MiB
+    ps141-redis-sentinel-3-1        0.9 /    4.3   7.004MiB
+    ps141-timescaledb-1-1          25.0 /   53.8   851.6MiB
+    ps141-timescaledb-2-1          14.8 /   23.1   564.2MiB
+    ps141-workers-1                26.1 /   34.7   17.2MiB
+    ps141-workers-2                24.6 /   32.2   22.28MiB
+
+kong-n1000: kong (ps141-kong-3 stopped 40.5 s in; docker stop took 2.0 s), 1000 devices, 200 s
+  frames sent 199415, accepted 199415, failed 0  (status {'202': 199415})
+  while stopped: sent 159119, accepted 159119, failed 0  (status {'202': 159119})
+  stored in TimescaleDB: 199415 of the 199415 accepted frames
+  round trip before the stop: p50 19.44 ms, p99 119.98 ms (n=20468)
+  round trip while stopped:     p50 32.40 ms, p99 256.40 ms (n=159119)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 3 / 0, after it 77 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 9.9 ms, p50 54.9 ms, p99 243.9 ms, max 2097.0 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 267 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 5 of 179 seconds (seconds from the stop):
+    1: 2033 ms, 2: 2076 ms, 139: 1392 ms, 141: 305 ms, 157: 360 ms
+  slowdown after the stop: from 1 s to 3 s (2 slow seconds); 3 other slow seconds after the stop; worst per-second p99 while stopped 2076 ms
+  after the restart, whole and redundant again within 6 s
+  steady-state accepted rate: 996.8 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179410  p50=   30.95  p95=  114.19  p99=  238.93  max= 2113.28 ms
+  prom ingest_produce_duration_seconds      q0.5       23.57 ms
+  prom workers_consume_delay_seconds        q0.5       43.01 ms
+  prom workers_detect_delay_seconds         q0.5        2.51 ms
+  prom workers_batch_duration_seconds       q0.5        9.89 ms
+  prom persist_batch_duration_seconds       q0.5       11.23 ms
+  prom api_live_delay_seconds               q0.5       24.39 ms
+  prom ingest_produce_duration_seconds      q0.95      92.59 ms
+  prom workers_consume_delay_seconds        q0.95     155.42 ms
+  prom workers_detect_delay_seconds         q0.95       9.71 ms
+  prom workers_batch_duration_seconds       q0.95      37.99 ms
+  prom persist_batch_duration_seconds       q0.95      35.48 ms
+  prom api_live_delay_seconds               q0.95      94.14 ms
+  prom ingest_produce_duration_seconds      q0.99     178.08 ms
+  prom workers_consume_delay_seconds        q0.99     311.15 ms
+  prom workers_detect_delay_seconds         q0.99      20.00 ms
+  prom workers_batch_duration_seconds       q0.99      49.38 ms
+  prom persist_batch_duration_seconds       q0.99      48.92 ms
+  prom api_live_delay_seconds               q0.99     213.42 ms
+  prom ingest_frames_accepted_total            996.28 /s
+  prom persist_rows_inserted_total             996.46 /s
+  prom workers_frames_windowed_total           996.42 /s
+  prom workers_alerts_total                      0.57 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.53  p95=   15.21  p99=   77.43  max= 2003.19 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   33.86  p95=  105.23  p99=  150.47  max=  153.03 ms
+  consumed -> detected (rules)           n=   100  p50=    2.26  p95=    8.51  p99=   18.02  max=   26.64 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=    8.84  p95=   34.30  p99=   49.63  max=   59.28 ms
+  END TO END sent -> alerts topic        n=   100  p50=   54.88  p95=  162.03  p99=  243.93  max= 2097.02 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.7 /    3.5   57.11MiB
+    ps141-alerts-1                  1.8 /   13.5   13.29MiB
+    ps141-alerts-2                  2.1 /   15.7   32.18MiB
+    ps141-api-1                    26.5 /   32.9   24.44MiB
+    ps141-api-2                    25.6 /   31.9   24.01MiB
+    ps141-etcd-1-1                  3.4 /   12.1   64.21MiB
+    ps141-etcd-2-1                  3.3 /   12.3   29.02MiB
+    ps141-etcd-3-1                  3.6 /   12.8   26.74MiB
+    ps141-grafana-1                 2.0 /    6.3   732.6MiB
+    ps141-ingest-1                 24.9 /   30.4   28.78MiB
+    ps141-ingest-2                 24.7 /   30.3   54.74MiB
+    ps141-kafka-1-1                42.4 /  163.7   650.4MiB
+    ps141-kafka-2-1               113.1 /  205.3   946.6MiB
+    ps141-kafka-3-1               120.9 /  237.1   1.027GiB
+    ps141-kong-3                  100.1 /  130.8   834.1MiB
+    ps141-kong-4                  163.3 /  213.9   1.642GiB
+    ps141-lb-1                     24.6 /   34.9   84.22MiB
+    ps141-persist-1                13.4 /   19.9   12.01MiB
+    ps141-persist-2                13.5 /   18.4   27.15MiB
+    ps141-prometheus-1              1.7 /    4.6   186.7MiB
+    ps141-redis-1                  11.7 /   22.0   31.82MiB
+    ps141-redis-ratelimit-1        10.6 /   14.3   31.67MiB
+    ps141-redis-replica-1          28.3 /   33.9   35.39MiB
+    ps141-redis-sentinel-1-1        1.3 /    4.9   5.562MiB
+    ps141-redis-sentinel-2-1        1.1 /    5.1   6.199MiB
+    ps141-redis-sentinel-3-1        1.5 /    5.9   6.023MiB
+    ps141-timescaledb-1-1          10.9 /   24.0   277.5MiB
+    ps141-timescaledb-2-1          19.8 /   35.5   899.3MiB
+    ps141-workers-1                24.9 /   30.0   16.29MiB
+    ps141-workers-2                23.7 /   28.1   21.07MiB
+
+ingest-n1000: ingest (ps141-ingest-1 stopped 40.7 s in; docker stop took 15.4 s), 1000 devices, 200 s
+  frames sent 199993, accepted 199993, failed 0  (status {'202': 199993})
+  while stopped: sent 159469, accepted 159469, failed 0  (status {'202': 159469})
+  stored in TimescaleDB: 199993 of the 199993 accepted frames
+  round trip before the stop: p50 43.63 ms, p99 228.99 ms (n=20720)
+  round trip while stopped:     p50 33.85 ms, p99 150.83 ms (n=159469)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 31 / 0, after it 49 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 20.9 ms, p50 66.0 ms, p99 236.3 ms, max 236.9 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 219 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 1 of 179 seconds (seconds from the stop):
+    -9: 384 ms
+  slowdown after the stop: none within 60 s; 0 other slow seconds after the stop; worst per-second p99 while stopped 264 ms
+  after the restart, whole and redundant again within 6 s
+  steady-state accepted rate: 1000.1 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179986  p50=   34.72  p95=  103.20  p99=  160.68  max=  429.33 ms
+  prom ingest_produce_duration_seconds      q0.5       30.11 ms
+  prom workers_consume_delay_seconds        q0.5       47.31 ms
+  prom workers_detect_delay_seconds         q0.5        3.50 ms
+  prom workers_batch_duration_seconds       q0.5       11.41 ms
+  prom persist_batch_duration_seconds       q0.5       11.88 ms
+  prom api_live_delay_seconds               q0.5       30.37 ms
+  prom ingest_produce_duration_seconds      q0.95      91.86 ms
+  prom workers_consume_delay_seconds        q0.95     158.51 ms
+  prom workers_detect_delay_seconds         q0.95      10.00 ms
+  prom workers_batch_duration_seconds       q0.95      40.59 ms
+  prom persist_batch_duration_seconds       q0.95      37.48 ms
+  prom api_live_delay_seconds               q0.95      93.39 ms
+  prom ingest_produce_duration_seconds      q0.99     160.55 ms
+  prom workers_consume_delay_seconds        q0.99     199.50 ms
+  prom workers_detect_delay_seconds         q0.99      40.00 ms
+  prom workers_batch_duration_seconds       q0.99      49.74 ms
+  prom persist_batch_duration_seconds       q0.99      49.03 ms
+  prom api_live_delay_seconds               q0.99     195.84 ms
+  prom ingest_frames_accepted_total           1006.67 /s
+  prom persist_rows_inserted_total             999.86 /s
+  prom workers_frames_windowed_total          1000.10 /s
+  prom workers_alerts_total                      0.57 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.84  p95=   17.75  p99=   25.37  max=   64.27 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   48.54  p95=  122.19  p99=  153.58  max=  186.43 ms
+  consumed -> detected (rules)           n=   100  p50=    2.84  p95=    9.89  p99=   21.14  max=   44.27 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   10.88  p95=   37.78  p99=   56.93  max=  126.82 ms
+  END TO END sent -> alerts topic        n=   100  p50=   66.02  p95=  181.97  p99=  236.27  max=  236.91 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.9 /    3.8   52.2MiB
+    ps141-alerts-1                  2.6 /   24.7   11.41MiB
+    ps141-alerts-2                  2.2 /   22.0   30.27MiB
+    ps141-api-1                    22.6 /   29.8   26.43MiB
+    ps141-api-2                    21.9 /   30.1   26.55MiB
+    ps141-etcd-1-1                  3.2 /   11.6   64.51MiB
+    ps141-etcd-2-1                  3.8 /   11.8   29.29MiB
+    ps141-etcd-3-1                  3.2 /   11.6   26.67MiB
+    ps141-grafana-1                 2.2 /    5.9   703.8MiB
+    ps141-ingest-1                 20.0 /   27.8   0B
+    ps141-ingest-2                 32.0 /   45.6   51.44MiB
+    ps141-kafka-1-1                35.4 /  146.3   742.9MiB
+    ps141-kafka-2-1               100.3 /  207.9   957.3MiB
+    ps141-kafka-3-1               101.3 /  194.7   1.034GiB
+    ps141-kong-3                   98.4 /  176.0   1.535GiB
+    ps141-kong-4                   86.3 /  110.1   1.635GiB
+    ps141-lb-1                     23.8 /   33.2   83.5MiB
+    ps141-persist-1                12.1 /   19.1   12.6MiB
+    ps141-persist-2                12.8 /   19.9   28.9MiB
+    ps141-prometheus-1              1.6 /    4.5   183.6MiB
+    ps141-redis-1                  10.4 /   18.4   31.66MiB
+    ps141-redis-ratelimit-1         9.9 /   13.8   31.18MiB
+    ps141-redis-replica-1          26.1 /   36.8   34.09MiB
+    ps141-redis-sentinel-1-1        1.2 /    5.2   5.312MiB
+    ps141-redis-sentinel-2-1        1.2 /    4.9   6.434MiB
+    ps141-redis-sentinel-3-1        1.3 /    5.1   6.273MiB
+    ps141-timescaledb-1-1           9.9 /   23.3   299.8MiB
+    ps141-timescaledb-2-1          18.2 /   44.8   877.7MiB
+    ps141-workers-1                22.1 /   33.4   16.67MiB
+    ps141-workers-2                20.7 /   27.6   21.92MiB
+
+persist-n1000: persist (ps141-persist-1 stopped 40.6 s in; docker stop took 0.4 s), 1000 devices, 200 s
+  frames sent 199662, accepted 199662, failed 0  (status {'202': 199662})
+  while stopped: sent 159752, accepted 159752, failed 0  (status {'202': 159752})
+  stored in TimescaleDB: 199662 of the 199662 accepted frames
+  round trip before the stop: p50 31.96 ms, p99 2240.55 ms (n=20102)
+  round trip while stopped:     p50 40.54 ms, p99 446.38 ms (n=159752)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 2 / 0, after it 78 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 7.4 ms, p50 106.7 ms, p99 1927.3 ms, max 2135.8 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 591 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 28 of 179 seconds (seconds from the stop):
+    -8: 2761 ms, -7: 2242 ms, -1: 314 ms, 1: 378 ms, 2: 620 ms, 66: 408 ms, 78: 337 ms, 107: 337 ms, 109: 379 ms, 110: 357 ms, 112: 321 ms, 114: 286 ms, 118: 350 ms, 133: 472 ms, 134: 422 ms, 135: 526 ms, 136: 604 ms, 137: 587 ms, 138: 574 ms, 139: 883 ms, 140: 878 ms, 141: 401 ms, 143: 432 ms, 146: 313 ms, 151: 335 ms, 156: 483 ms, 157: 559 ms, 158: 410 ms
+  slowdown after the stop: from 1 s to 3 s (2 slow seconds); 23 other slow seconds after the stop; worst per-second p99 while stopped 883 ms
+  after the restart, whole and redundant again within 6 s
+  steady-state accepted rate: 998.3 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179669  p50=   39.00  p95=  230.27  p99=  456.19  max= 2828.44 ms
+  prom ingest_produce_duration_seconds      q0.5       23.82 ms
+  prom workers_consume_delay_seconds        q0.5       59.58 ms
+  prom workers_detect_delay_seconds         q0.5        5.25 ms
+  prom workers_batch_duration_seconds       q0.5        6.20 ms
+  prom persist_batch_duration_seconds       q0.5        8.12 ms
+  prom api_live_delay_seconds               q0.5       25.16 ms
+  prom ingest_produce_duration_seconds      q0.95     150.65 ms
+  prom workers_consume_delay_seconds        q0.95     329.56 ms
+  prom workers_detect_delay_seconds         q0.95      59.99 ms
+  prom workers_batch_duration_seconds       q0.95      40.79 ms
+  prom persist_batch_duration_seconds       q0.95      35.33 ms
+  prom api_live_delay_seconds               q0.95     184.20 ms
+  prom ingest_produce_duration_seconds      q0.99     199.14 ms
+  prom workers_consume_delay_seconds        q0.99     494.82 ms
+  prom workers_detect_delay_seconds         q0.99     100.00 ms
+  prom workers_batch_duration_seconds       q0.99      84.15 ms
+  prom persist_batch_duration_seconds       q0.99      61.06 ms
+  prom api_live_delay_seconds               q0.99     242.62 ms
+  prom ingest_frames_accepted_total            997.22 /s
+  prom persist_rows_inserted_total            1004.86 /s
+  prom workers_frames_windowed_total           997.10 /s
+  prom workers_alerts_total                      0.57 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.93  p95=   36.38  p99=   48.98  max=   60.14 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   75.68  p95=  261.75  p99= 1902.02  max= 2074.43 ms
+  consumed -> detected (rules)           n=   100  p50=    5.26  p95=   53.67  p99=   78.12  max=  101.32 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   15.11  p95=   84.70  p99=  117.28  max=  117.70 ms
+  END TO END sent -> alerts topic        n=   100  p50=  106.68  p95=  440.19  p99= 1927.32  max= 2135.80 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.7 /    3.0   50.43MiB
+    ps141-alerts-1                  1.4 /    4.3   9.891MiB
+    ps141-alerts-2                  1.9 /    4.8   31.61MiB
+    ps141-api-1                    21.6 /   30.8   27.85MiB
+    ps141-api-2                    21.7 /   28.3   28.4MiB
+    ps141-etcd-1-1                  3.5 /   12.4   61.5MiB
+    ps141-etcd-2-1                  4.1 /   11.9   30.61MiB
+    ps141-etcd-3-1                  3.8 /   17.8   27.06MiB
+    ps141-grafana-1                 2.1 /    4.3   658.5MiB
+    ps141-ingest-1                 22.0 /   29.1   25.98MiB
+    ps141-ingest-2                 22.4 /   28.6   53.03MiB
+    ps141-kafka-1-1                77.9 /  163.8   767.3MiB
+    ps141-kafka-2-1                89.5 /  202.7   934.1MiB
+    ps141-kafka-3-1                92.9 /  195.3   1.007GiB
+    ps141-kong-3                   79.5 /  107.5   1.608GiB
+    ps141-kong-4                   84.9 /  112.3   1.64GiB
+    ps141-lb-1                     23.0 /   42.7   76.91MiB
+    ps141-persist-1                12.5 /   22.2   0B
+    ps141-persist-2                16.8 /   29.8   28.01MiB
+    ps141-prometheus-1              1.9 /    5.2   178.1MiB
+    ps141-redis-1                  11.2 /   24.6   30.89MiB
+    ps141-redis-ratelimit-1         9.6 /   14.1   31.28MiB
+    ps141-redis-replica-1          26.7 /   36.9   34.11MiB
+    ps141-redis-sentinel-1-1        1.1 /    5.4   6.629MiB
+    ps141-redis-sentinel-2-1        1.2 /    5.5   6.234MiB
+    ps141-redis-sentinel-3-1        1.3 /    5.0   6.379MiB
+    ps141-timescaledb-1-1           7.9 /   18.4   300.9MiB
+    ps141-timescaledb-2-1          14.6 /   48.4   914.1MiB
+    ps141-workers-1                24.8 /   35.8   20.98MiB
+    ps141-workers-2                21.8 /   28.6   22.84MiB
+
+workers-n1000: workers (ps141-workers-1 stopped 40.5 s in; docker stop took 0.3 s), 1000 devices, 200 s
+  frames sent 199996, accepted 199996, failed 0  (status {'202': 199996})
+  while stopped: sent 159665, accepted 159665, failed 0  (status {'202': 159665})
+  stored in TimescaleDB: 199996 of the 199996 accepted frames
+  round trip before the stop: p50 26.19 ms, p99 166.09 ms (n=20507)
+  round trip while stopped:     p50 16.45 ms, p99 205.81 ms (n=159665)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 1 / 0, after it 79 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 11.3 ms, p50 46.5 ms, p99 249.4 ms, max 274.4 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 657 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 6 of 179 seconds (seconds from the stop):
+    -17: 286 ms, 22: 313 ms, 93: 295 ms, 115: 1001 ms, 116: 653 ms, 120: 379 ms
+  slowdown after the stop: from 22 s to 23 s (1 slow seconds); 4 other slow seconds after the stop; worst per-second p99 while stopped 1001 ms
+  after the restart, whole and redundant again within 6 s
+  steady-state accepted rate: 1000.1 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179992  p50=   17.25  p95=  108.61  p99=  199.44  max= 1006.81 ms
+  prom ingest_produce_duration_seconds      q0.5       12.05 ms
+  prom workers_consume_delay_seconds        q0.5       38.09 ms
+  prom workers_detect_delay_seconds         q0.5        3.74 ms
+  prom workers_batch_duration_seconds       q0.5        9.48 ms
+  prom persist_batch_duration_seconds       q0.5        9.07 ms
+  prom api_live_delay_seconds               q0.5       14.24 ms
+  prom ingest_produce_duration_seconds      q0.95      90.36 ms
+  prom workers_consume_delay_seconds        q0.95     175.58 ms
+  prom workers_detect_delay_seconds         q0.95      13.60 ms
+  prom workers_batch_duration_seconds       q0.95      42.74 ms
+  prom persist_batch_duration_seconds       q0.95      34.19 ms
+  prom api_live_delay_seconds               q0.95      92.84 ms
+  prom ingest_produce_duration_seconds      q0.99     172.53 ms
+  prom workers_consume_delay_seconds        q0.99     376.54 ms
+  prom workers_detect_delay_seconds         q0.99      40.16 ms
+  prom workers_batch_duration_seconds       q0.99      72.86 ms
+  prom persist_batch_duration_seconds       q0.99      48.64 ms
+  prom api_live_delay_seconds               q0.99     209.95 ms
+  prom ingest_frames_accepted_total           1000.27 /s
+  prom persist_rows_inserted_total             999.94 /s
+  prom workers_frames_windowed_total          1005.78 /s
+  prom workers_alerts_total                      0.56 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.10  p95=   16.71  p99=   49.17  max=  107.59 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   28.10  p95=  122.18  p99=  159.41  max=  225.54 ms
+  consumed -> detected (rules)           n=   100  p50=    3.14  p95=   14.64  p99=   21.47  max=   27.86 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   10.07  p95=   42.36  p99=   71.79  max=   77.32 ms
+  END TO END sent -> alerts topic        n=   100  p50=   46.46  p95=  190.68  p99=  249.36  max=  274.36 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.6 /    4.0   52.38MiB
+    ps141-alerts-1                  2.0 /   10.2   14.14MiB
+    ps141-alerts-2                  1.7 /    6.1   32.62MiB
+    ps141-api-1                    26.1 /   30.9   25.52MiB
+    ps141-api-2                    26.3 /   32.0   26.15MiB
+    ps141-etcd-1-1                  4.5 /   14.3   61.2MiB
+    ps141-etcd-2-1                  4.6 /   11.4   32.3MiB
+    ps141-etcd-3-1                  2.4 /   10.0   27.83MiB
+    ps141-grafana-1                 2.2 /    6.8   657.1MiB
+    ps141-ingest-1                 24.7 /   29.8   24.05MiB
+    ps141-ingest-2                 24.9 /   29.9   52.43MiB
+    ps141-kafka-1-1               103.8 /  197.5   811MiB
+    ps141-kafka-2-1                82.5 /  180.8   968.9MiB
+    ps141-kafka-3-1               102.1 /  189.5   1.086GiB
+    ps141-kong-3                   89.5 /  112.3   1.609GiB
+    ps141-kong-4                   95.3 /  129.0   1.637GiB
+    ps141-lb-1                     23.8 /   34.6   79.37MiB
+    ps141-persist-1                14.1 /   23.6   10.64MiB
+    ps141-persist-2                13.4 /   22.1   28.18MiB
+    ps141-prometheus-1              1.7 /    4.1   174.3MiB
+    ps141-redis-1                   9.5 /   20.7   31.44MiB
+    ps141-redis-ratelimit-1        10.5 /   15.9   30.93MiB
+    ps141-redis-replica-1          23.9 /   34.6   34.66MiB
+    ps141-redis-sentinel-1-1        1.2 /    6.3   5.902MiB
+    ps141-redis-sentinel-2-1        1.2 /    5.0   6.215MiB
+    ps141-redis-sentinel-3-1        1.2 /    4.6   6.367MiB
+    ps141-timescaledb-1-1           9.4 /   13.4   364.6MiB
+    ps141-timescaledb-2-1          18.7 /   34.0   952.4MiB
+    ps141-workers-1                18.9 /   26.3   0B
+    ps141-workers-2                33.2 /   46.4   23.48MiB
+
+alerts-n1000: alerts (ps141-alerts-1 stopped 40.4 s in; docker stop took 0.3 s), 1000 devices, 200 s
+  frames sent 198987, accepted 198738, failed 249  (status {'202': 198738, '503': 249})
+  while stopped: sent 158707, accepted 158458, failed 249  (status {'202': 158458, '503': 249})
+  stored in TimescaleDB: 198738 of the 198738 accepted frames
+  round trip before the stop: p50 17.16 ms, p99 135.63 ms (n=20456)
+  round trip while stopped:     p50 42.06 ms, p99 313.73 ms (n=158458)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 1 / 0, after it 79 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 16.9 ms, p50 56.5 ms, p99 322.4 ms, max 372.0 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 1234 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 25 of 179 seconds (seconds from the stop):
+    7: 340 ms, 39: 286 ms, 46: 391 ms, 55: 308 ms, 56: 307 ms, 59: 340 ms, 63: 304 ms, 75: 3757 ms, 77: 2027 ms, 79: 993 ms*, 80: 401 ms, 105: 352 ms, 109: 342 ms, 110: 345 ms, 111: 407 ms, 112: 337 ms, 113: 339 ms, 121: 319 ms, 123: 399 ms, 124: 294 ms, 125: 497 ms, 136: 305 ms, 137: 340 ms, 146: 318 ms, 147: 303 ms (* with failed frames)
+  slowdown after the stop: from 7 s to 8 s (1 slow seconds); 24 other slow seconds after the stop; worst per-second p99 while stopped 3757 ms
+  after the restart, whole and redundant again within 6 s
+  steady-state accepted rate: 993.4 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=178735  p50=   37.59  p95=  181.27  p99=  303.04  max= 4009.95 ms
+  prom ingest_produce_duration_seconds      q0.5       24.46 ms
+  prom workers_consume_delay_seconds        q0.5       58.60 ms
+  prom workers_detect_delay_seconds         q0.5        2.86 ms
+  prom workers_batch_duration_seconds       q0.5       12.34 ms
+  prom persist_batch_duration_seconds       q0.5       10.45 ms
+  prom api_live_delay_seconds               q0.5       25.42 ms
+  prom ingest_produce_duration_seconds      q0.95     124.03 ms
+  prom workers_consume_delay_seconds        q0.95     291.63 ms
+  prom workers_detect_delay_seconds         q0.95      16.66 ms
+  prom workers_batch_duration_seconds       q0.95      48.11 ms
+  prom persist_batch_duration_seconds       q0.95      42.91 ms
+  prom api_live_delay_seconds               q0.95     148.97 ms
+  prom ingest_produce_duration_seconds      q0.99     189.95 ms
+  prom workers_consume_delay_seconds        q0.99    1181.93 ms
+  prom workers_detect_delay_seconds         q0.99      40.03 ms
+  prom workers_batch_duration_seconds       q0.99      91.51 ms
+  prom persist_batch_duration_seconds       q0.99      78.19 ms
+  prom api_live_delay_seconds               q0.99     231.13 ms
+  prom ingest_frames_accepted_total            992.06 /s
+  prom persist_rows_inserted_total             992.66 /s
+  prom workers_frames_windowed_total           992.19 /s
+  prom workers_alerts_total                      0.56 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.89  p95=   13.20  p99=   30.75  max=   89.44 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   34.31  p95=  188.09  p99=  243.94  max=  323.25 ms
+  consumed -> detected (rules)           n=   100  p50=    2.40  p95=   15.95  p99=   30.55  max=   45.15 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   11.09  p95=   37.13  p99=   85.49  max=   87.29 ms
+  END TO END sent -> alerts topic        n=   100  p50=   56.55  p95=  242.37  p99=  322.44  max=  372.02 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.5 /    3.0   49.03MiB
+    ps141-alerts-1                  0.7 /    1.3   0B
+    ps141-alerts-2                  2.2 /   21.9   33.97MiB
+    ps141-api-1                    22.1 /   32.1   26.05MiB
+    ps141-api-2                    21.6 /   30.0   28.29MiB
+    ps141-etcd-1-1                  3.5 /   10.7   61.08MiB
+    ps141-etcd-2-1                  4.4 /   13.6   30.8MiB
+    ps141-etcd-3-1                  3.1 /   11.0   29.11MiB
+    ps141-grafana-1                 2.2 /    5.4   651.9MiB
+    ps141-ingest-1                 21.6 /   29.6   27.46MiB
+    ps141-ingest-2                 21.7 /   29.5   52.76MiB
+    ps141-kafka-1-1                88.4 /  220.4   814.6MiB
+    ps141-kafka-2-1                72.1 /  159.5   966.3MiB
+    ps141-kafka-3-1                84.1 /  168.9   1.082GiB
+    ps141-kong-3                   84.1 /  126.4   1.615GiB
+    ps141-kong-4                   84.8 /  110.6   1.641GiB
+    ps141-lb-1                     22.7 /   32.9   75.35MiB
+    ps141-persist-1                12.6 /   19.8   12.06MiB
+    ps141-persist-2                12.2 /   18.7   28.28MiB
+    ps141-prometheus-1              1.8 /    4.2   171.2MiB
+    ps141-redis-1                  10.1 /   19.6   31.57MiB
+    ps141-redis-ratelimit-1         9.4 /   14.8   30.52MiB
+    ps141-redis-replica-1          25.0 /   38.0   36.07MiB
+    ps141-redis-sentinel-1-1        1.1 /    5.3   6.246MiB
+    ps141-redis-sentinel-2-1        1.0 /    4.6   7.254MiB
+    ps141-redis-sentinel-3-1        1.2 /    5.1   6.371MiB
+    ps141-timescaledb-1-1           8.5 /   14.0   379.8MiB
+    ps141-timescaledb-2-1          15.7 /   27.0   969.6MiB
+    ps141-workers-1                21.1 /   29.3   16.09MiB
+    ps141-workers-2                20.7 /   28.3   26.18MiB
+
+api-n1000: api (ps141-api-1 stopped 40.5 s in; docker stop took 0.7 s), 1000 devices, 200 s
+  frames sent 199996, accepted 199996, failed 0  (status {'202': 199996})
+  while stopped: sent 159660, accepted 159660, failed 0  (status {'202': 159660})
+  stored in TimescaleDB: 199996 of the 199996 accepted frames
+  round trip before the stop: p50 23.67 ms, p99 149.06 ms (n=20510)
+  round trip while stopped:     p50 14.17 ms, p99 209.21 ms (n=159660)
+  burst: 100 critical frames sent, 100 accepted, 100 raised an alert; alerts lost: 0
+  burst frames accepted / lost: before the stop 20 / 0, while docker stop ran 2 / 0, after it 78 / 0
+  alerts topic: 1100 records for 1100 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 16.8 ms, p50 47.8 ms, p99 368.1 ms, max 419.1 ms
+  pushes: 1100 for 1100 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 1100 on the topic
+  dispatched: 1100 alerts; dispatched more than once: 0
+  workers: frames too late to alert 0, peak backlog 212 records
+  disconnect alerts for this run's devices: 1000, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 4 of 179 seconds (seconds from the stop):
+    92: 830 ms, 93: 1211 ms, 94: 419 ms, 98: 307 ms
+  slowdown after the stop: none within 60 s; 4 other slow seconds after the stop; worst per-second p99 while stopped 1211 ms
+  after the restart, whole and redundant again within 6 s
+  steady-state accepted rate: 1000.1 frames/s over 180 s
+  client RTT sim->Kong->ingest (202)     n=179990  p50=   14.88  p95=   97.86  p99=  196.46  max= 1229.82 ms
+  prom ingest_produce_duration_seconds      q0.5        9.82 ms
+  prom workers_consume_delay_seconds        q0.5       31.80 ms
+  prom workers_detect_delay_seconds         q0.5        3.03 ms
+  prom workers_batch_duration_seconds       q0.5        8.83 ms
+  prom persist_batch_duration_seconds       q0.5        8.52 ms
+  prom api_live_delay_seconds               q0.5       12.28 ms
+  prom ingest_produce_duration_seconds      q0.95      82.63 ms
+  prom workers_consume_delay_seconds        q0.95     157.24 ms
+  prom workers_detect_delay_seconds         q0.95      16.67 ms
+  prom workers_batch_duration_seconds       q0.95      37.46 ms
+  prom persist_batch_duration_seconds       q0.95      27.77 ms
+  prom api_live_delay_seconds               q0.95      87.64 ms
+  prom ingest_produce_duration_seconds      q0.99     156.84 ms
+  prom workers_consume_delay_seconds        q0.99     398.91 ms
+  prom workers_detect_delay_seconds         q0.99      42.50 ms
+  prom workers_batch_duration_seconds       q0.99      49.74 ms
+  prom persist_batch_duration_seconds       q0.99      47.89 ms
+  prom api_live_delay_seconds               q0.99     194.52 ms
+  prom ingest_frames_accepted_total           1000.18 /s
+  prom persist_rows_inserted_total            1000.24 /s
+  prom workers_frames_windowed_total          1000.27 /s
+  prom workers_alerts_total                      0.57 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 1100; from the burst: 100 of 100 critical frames (100 accepted); others: 1000
+    other device_connection warning: 1000
+  sent -> ingested                       n=   100  p50=    2.44  p95=   16.38  p99=   44.26  max=   65.40 ms
+  ingested -> consumed (Kafka->workers)  n=   100  p50=   28.98  p95=  156.49  p99=  251.31  max=  338.33 ms
+  consumed -> detected (rules)           n=   100  p50=    2.34  p95=   11.25  p99=   25.11  max=   48.04 ms
+  detected -> on alerts topic (watcher)  n=   100  p50=   11.03  p95=   34.53  p99=   51.16  max=   60.30 ms
+  END TO END sent -> alerts topic        n=   100  p50=   47.79  p95=  227.17  p99=  368.13  max=  419.14 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            0.8 /    3.2   48.49MiB
+    ps141-alerts-1                  1.8 /    9.8   12.91MiB
+    ps141-alerts-2                  1.9 /   12.5   31.74MiB
+    ps141-api-1                    23.6 /   31.1   0B
+    ps141-api-2                    28.8 /   33.5   33.9MiB
+    ps141-etcd-1-1                  3.9 /   12.3   60.48MiB
+    ps141-etcd-2-1                  3.6 /   11.3   30.7MiB
+    ps141-etcd-3-1                  2.3 /   11.2   29.13MiB
+    ps141-grafana-1                 2.0 /    5.2   640.6MiB
+    ps141-ingest-1                 25.8 /   34.9   20.96MiB
+    ps141-ingest-2                 25.6 /   31.3   48.65MiB
+    ps141-kafka-1-1               106.5 /  202.4   819MiB
+    ps141-kafka-2-1                82.0 /  165.2   981.1MiB
+    ps141-kafka-3-1                96.9 /  164.1   1.121GiB
+    ps141-kong-3                   84.4 /  104.6   1.614GiB
+    ps141-kong-4                   91.5 /  130.4   1.638GiB
+    ps141-lb-1                     23.9 /   30.5   73.85MiB
+    ps141-persist-1                16.3 /   23.5   10.67MiB
+    ps141-persist-2                16.1 /   24.7   28.39MiB
+    ps141-prometheus-1              1.7 /    4.4   175.3MiB
+    ps141-redis-1                  11.5 /   20.5   31.31MiB
+    ps141-redis-ratelimit-1        10.1 /   14.0   28.8MiB
+    ps141-redis-replica-1          28.3 /   37.5   34.24MiB
+    ps141-redis-sentinel-1-1        1.2 /    4.4   6.312MiB
+    ps141-redis-sentinel-2-1        1.3 /    5.0   7.223MiB
+    ps141-redis-sentinel-3-1        1.2 /    5.0   6.363MiB
+    ps141-timescaledb-1-1          10.7 /   15.9   386.4MiB
+    ps141-timescaledb-2-1          20.4 /   27.9   949.6MiB
+    ps141-workers-1                26.2 /   37.0   15.82MiB
+    ps141-workers-2                25.8 /   37.8   26.27MiB
+
+none-n5000x2: none, 5000 devices, 130 s
+  frames sent 534316, accepted 534307, failed 9  (status {'202': 534307, 'None': 9})
+  stored in TimescaleDB: 534316 of the 534307 accepted frames (+9: frames the simulator gave up on that ingest still accepted)
+  round trip steady: p50 1026.87 ms, p99 2560.13 ms (n=456382)
+  burst: 100 critical frames sent, 100 accepted, 77 raised an alert; alerts lost: 23
+  alerts topic: 77 records for 77 alert IDs; republished: 0
+  burst alert latency, sent -> alerts topic: min 7780.4 ms, p50 19944.0 ms, p99 30845.9 ms, max 31089.9 ms
+  pushes: 77 for 77 alerts; duplicate pushes: 0 (0 alerts); never pushed: 0 burst alerts, 0 of all 77 on the topic
+  dispatched: 77 alerts; dispatched more than once: 0
+  workers: frames too late to alert 99853, peak backlog 283048 records
+  disconnect alerts for this run's devices: 0, while still sending (false): 0; for devices silent since earlier runs: 0
+  slow second: p99 > 281.70 ms (twice none-n1000's p99 of 140.85 ms) or a failed frame; 110 of 110 seconds (seconds from the start):
+    20: 1935 ms, 21: 1772 ms, 22: 2731 ms, 23: 2539 ms, 24: 2047 ms, 25: 2010 ms, 26: 2041 ms, 27: 2684 ms, 28: 2377 ms, 29: 2177 ms, 30: 2689 ms, 31: 2507 ms, 32: 2754 ms, 33: 2852 ms, 34: 1799 ms, 35: 1620 ms, 36: 1755 ms, 37: 2087 ms, 38: 2133 ms, 39: 2329 ms, 40: 2866 ms, 41: 2583 ms, 42: 2704 ms, 43: 2438 ms, 44: 1960 ms, 45: 2621 ms, 46: 3466 ms*, 47: 4519 ms, 48: 4071 ms*, 49: 2499 ms, 50: 2891 ms, 51: 2565 ms, 52: 2349 ms, 53: 2508 ms, 54: 2516 ms, 55: 2283 ms, 56: 2443 ms, 57: 2470 ms, 58: 2254 ms, 59: 1832 ms, 60: 2618 ms, 61: 2084 ms, 62: 2586 ms, 63: 2660 ms, 64: 2783 ms, 65: 2542 ms, 66: 2496 ms, 67: 2591 ms, 68: 2271 ms, 69: 2739 ms, 70: 2798 ms, 71: 2450 ms, 72: 2375 ms, 73: 2274 ms, 74: 2443 ms, 75: 2710 ms, 76: 2152 ms, 77: 2025 ms, 78: 2425 ms, 79: 2435 ms, 80: 1762 ms, 81: 1865 ms, 82: 1986 ms, 83: 1762 ms, 84: 2168 ms, 85: 2820 ms, 86: 2853 ms, 87: 2647 ms, 88: 3230 ms, 89: 3511 ms, 90: 2680 ms, 91: 2310 ms, 92: 2251 ms, 93: 2448 ms, 94: 2071 ms, 95: 2870 ms, 96: 2979 ms, 97: 2441 ms, 98: 2379 ms, 99: 2621 ms, 100: 2499 ms, 101: 2200 ms, 102: 1834 ms, 103: 2147 ms, 104: 2817 ms, 105: 2358 ms, 106: 2363 ms, 107: 1927 ms, 108: 2195 ms, 109: 1756 ms, 110: 2384 ms, 111: 2094 ms, 112: 2250 ms, 113: 2720 ms, 114: 2945 ms, 115: 2773 ms, 116: 2339 ms, 117: 1917 ms, 118: 2622 ms, 119: 2019 ms, 120: 1778 ms, 121: 1784 ms, 122: 1911 ms, 123: 1875 ms, 124: 2269 ms, 125: 2038 ms, 126: 2252 ms, 127: 2292 ms, 128: 2161 ms, 129: 1618 ms (* with failed frames)
+  steady-state accepted rate: 4139.5 frames/s over 110 s
+  client RTT sim->Kong->ingest (202)     n=455457  p50= 1026.16  p95= 2026.39  p99= 2561.17  max= 5240.29 ms
+  prom ingest_produce_duration_seconds      q0.5      108.61 ms
+  prom workers_consume_delay_seconds        q0.5    19447.68 ms
+  prom workers_detect_delay_seconds         q0.5      324.04 ms
+  prom workers_batch_duration_seconds       q0.5      687.83 ms
+  prom persist_batch_duration_seconds       q0.5       47.94 ms
+  prom api_live_delay_seconds               q0.5      130.81 ms
+  prom ingest_produce_duration_seconds      q0.95     435.16 ms
+  prom workers_consume_delay_seconds        q0.95   30000.00 ms
+  prom workers_detect_delay_seconds         q0.95     759.37 ms
+  prom workers_batch_duration_seconds       q0.95    1614.28 ms
+  prom persist_batch_duration_seconds       q0.95     195.09 ms
+  prom api_live_delay_seconds               q0.95     429.89 ms
+  prom ingest_produce_duration_seconds      q0.99     663.73 ms
+  prom workers_consume_delay_seconds        q0.99   30000.00 ms
+  prom workers_detect_delay_seconds         q0.99     951.87 ms
+  prom workers_batch_duration_seconds       q0.99    1968.57 ms
+  prom persist_batch_duration_seconds       q0.99     454.72 ms
+  prom api_live_delay_seconds               q0.99     789.64 ms
+  prom ingest_frames_accepted_total           4132.77 /s
+  prom persist_rows_inserted_total            4140.25 /s
+  prom workers_frames_windowed_total          2942.45 /s
+  prom workers_alerts_total                      0.73 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  alerts via kafka: 77; from the burst: 77 of 100 critical frames (100 accepted); others: 0
+  sent -> ingested                       n=    77  p50=  395.67  p95=  914.38  p99= 1197.73  max= 1431.55 ms
+  ingested -> consumed (Kafka->workers)  n=    77  p50=18753.18  p95=28318.89  p99=29619.81  max=29637.00 ms
+  consumed -> detected (rules)           n=    77  p50=  269.33  p95=  538.43  p99=  657.64  max=  685.96 ms
+  detected -> on alerts topic (watcher)  n=    77  p50=  362.85  p95=  731.10  p99=  866.94  max= 1049.84 ms
+  END TO END sent -> alerts topic        n=    77  p50=19944.02  p95=29281.58  p99=30845.91  max=31089.93 ms
+  container CPU% (mean/max), mem (last):
+    ps141-alertmanager-1            1.0 /    3.7   44.36MiB
+    ps141-alerts-1                  1.2 /    5.4   12.09MiB
+    ps141-alerts-2                  1.4 /    4.5   35.06MiB
+    ps141-api-1                    14.1 /   24.7   23.85MiB
+    ps141-api-2                    13.8 /   20.1   35.31MiB
+    ps141-etcd-1-1                  3.4 /   12.2   57.36MiB
+    ps141-etcd-2-1                  2.7 /   13.1   30.15MiB
+    ps141-etcd-3-1                  3.6 /   11.9   28.87MiB
+    ps141-grafana-1                 2.5 /   10.0   618.3MiB
+    ps141-ingest-1                 30.2 /   41.4   145.2MiB
+    ps141-ingest-2                 31.4 /   46.7   154MiB
+    ps141-kafka-1-1                52.1 /   88.8   832MiB
+    ps141-kafka-2-1                52.9 /  109.9   901.9MiB
+    ps141-kafka-3-1                49.0 /  104.3   1.015GiB
+    ps141-kong-3                  130.8 /  183.7   1.709GiB
+    ps141-kong-4                  130.2 /  166.7   1.721GiB
+    ps141-lb-1                     76.3 /  108.0   206.9MiB
+    ps141-persist-1                 6.9 /   12.0   11.86MiB
+    ps141-persist-2                 6.3 /   11.2   28.55MiB
+    ps141-prometheus-1              2.0 /    4.3   170.2MiB
+    ps141-redis-1                  16.9 /   30.6   75.11MiB
+    ps141-redis-ratelimit-1        21.5 /   28.3   30.04MiB
+    ps141-redis-replica-1          49.2 /   96.0   90.05MiB
+    ps141-redis-sentinel-1-1        1.1 /    5.2   6.078MiB
+    ps141-redis-sentinel-2-1        1.3 /    5.2   6.906MiB
+    ps141-redis-sentinel-3-1        1.4 /    4.7   6.344MiB
+    ps141-timescaledb-1-1           7.8 /   23.0   437.2MiB
+    ps141-timescaledb-2-1          15.3 /   29.5   966.4MiB
+    ps141-workers-1                20.8 /   51.6   65.77MiB
+    ps141-workers-2                22.4 /   49.7   69.75MiB
+

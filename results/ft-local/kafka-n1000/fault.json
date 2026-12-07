@@ -1,0 +1,14 @@
+{
+ "component": "kafka",
+ "container": "ps141-kafka-1-1",
+ "start_ns": 1796638043976387679,
+ "stopped_ns": 1796638084361866678,
+ "stop_returned_ns": 1796638087892831461,
+ "restarted_ns": 1796638260457700906,
+ "recovered_ns": 1796638279010653958,
+ "fault_at_s": 40,
+ "burst_at_s": 30,
+ "duration_s": 200,
+ "devices": 1000,
+ "procs": 1
+}

@@ -1,0 +1,14 @@
+{
+ "component": "redis",
+ "container": "ps141-redis-1",
+ "start_ns": 1796638280957630684,
+ "stopped_ns": 1796638321657268097,
+ "stop_returned_ns": 1796638322673222719,
+ "restarted_ns": 1796638497441332807,
+ "recovered_ns": 1796638514880924999,
+ "fault_at_s": 40,
+ "burst_at_s": 30,
+ "duration_s": 200,
+ "devices": 1000,
+ "procs": 1
+}

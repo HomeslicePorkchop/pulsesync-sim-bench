@@ -1,0 +1,14 @@
+{
+ "component": "ingest",
+ "container": "ps141-ingest-1",
+ "start_ns": 1796638969913867186,
+ "stopped_ns": 1796639010628649898,
+ "stop_returned_ns": 1796639026017309515,
+ "restarted_ns": 1796639186780411229,
+ "recovered_ns": 1796639192757220659,
+ "fault_at_s": 40,
+ "burst_at_s": 30,
+ "duration_s": 200,
+ "devices": 1000,
+ "procs": 1
+}
