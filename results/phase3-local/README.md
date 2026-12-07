@@ -83,6 +83,17 @@ pulsesync-backend's `make cloud-up` (#15) creates a sim VM next to the deploymen
 
 **The fleet's rate limit counts per app VM:** each app VM's Kong enforces `SIM_FLEET_RATE_LIMIT` (20,000 frames/s) with its own counters, so with the load balancer spreading the fleet over both, it gets up to 40,000/s in all, and 20,000/s while one app VM is down. Note this in results from the deployment.
 
+**First runs at 5,000 frames/s (2026-12-07, `PROCS=2`, 2 × e2-standard-4 app VMs), not yet at the target:**
+
+| Run | Backend | Accepted (frames/s) | Failures | Bottleneck |
+| --- | --- | ---: | --- | --- |
+| 1 | as created | ~560 | logging errors | each simulator's open-file limit of 1,024 for 2,500 connections; `run.sh` now raises it |
+| 2 | as created | ~230 | client timeouts (5 s) | Cloud NAT's 64 ports per VM, which hold only about 64 connections from the sim VM to the load balancer |
+| 3 | NAT ports raised to up to 16,384 per VM | 1,538 | 503 from the load balancer | Kong's 1,024 connections per worker (its open-file limit on the VMs) |
+| 4 | Kong at 16,384 connections per worker (pulsesync-backend `fix/cloud-nat-ports`) | 1,014 | client timeouts, some 503 and 504 | Kong's rate limiting timing out on its Redis (`failed to connect to Redis: timeout`, `failed to get usage`), and Kong's connections to ingest timing out |
+
+The backend behind Kong kept up throughout: in run 4, ingest's produce p99 was 88 ms, Kafka to workers p99 197 ms, and no app service passed 45% CPU. Each simulator used about 55% of a core. Reaching 5,000 frames/s needs the rate-limit Redis and Kong's upstream connections to ingest tuned in pulsesync-backend.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
