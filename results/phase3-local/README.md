@@ -92,7 +92,27 @@ pulsesync-backend's `make cloud-up` (#15) creates a sim VM next to the deploymen
 | 3 | NAT ports raised to up to 16,384 per VM | 1,538 | 503 from the load balancer | Kong's 1,024 connections per worker (its open-file limit on the VMs) |
 | 4 | Kong at 16,384 connections per worker (pulsesync-backend `fix/cloud-nat-ports`) | 1,014 | client timeouts, some 503 and 504 | Kong's rate limiting timing out on its Redis (`failed to connect to Redis: timeout`, `failed to get usage`), and Kong's connections to ingest timing out |
 
-The backend behind Kong kept up throughout: in run 4, ingest's produce p99 was 88 ms, Kafka to workers p99 197 ms, and no app service passed 45% CPU. Each simulator used about 55% of a core. Reaching 5,000 frames/s needs the rate-limit Redis and Kong's upstream connections to ingest tuned in pulsesync-backend.
+The backend behind Kong kept up throughout: in run 4, ingest's produce p99 was 88 ms, Kafka to workers p99 197 ms, and no app service passed 45% CPU. Each simulator used about 55% of a core.
+
+**After Kong's fixes (pulsesync-backend#190) and the ramp-up (#16): about 4,000 frames/s, limited by the data VM.** These runs used 2 × e2-standard-8 app VMs and one e2-standard-8 data VM. They aren't committed here; they're on the sim VM.
+
+| Run | Backend | Accepted (frames/s) | Windowed by the workers (frames/s) | Kafka → workers p99 |
+| --- | --- | ---: | ---: | ---: |
+| `gcp-n5000x2-190f` | #190, no ramp | 4,266 | 3,860 | 11.9 s |
+| `gcp-n5000x2-195a` | main after #190, 30 s ramp | 4,522 | 3,987 | 14.2 s |
+
+Ingest now keeps up, but the stream workers fall behind at about 3,900–4,000 frames/s (pulsesync-backend#195), and their Kafka backlog grows for the whole run. The limit is the data VM's 8 vCPUs, not the workers, whose CPU stays near 31%:
+
+- Kafka's three brokers use 3.4–4.4 vCPUs between them.
+- Redis's single main thread is full. It spends about 70% of its time on client I/O, mostly sending window readings back for the rule checks.
+- TimescaleDB uses about 0.5 vCPU.
+
+Two changes were tried and dropped; the measurements are on #195:
+
+- **Redis I/O threads** moved that I/O onto other cores, which Kafka needed.
+- **Computing the window averages in Redis** with a Lua script cost Redis more CPU than sending the readings had.
+
+Reaching 5,000 frames/s needs either a bigger data VM (the project's CPU quota is full) or rule checks that don't read windows back from Redis.
 
 ## Files
 
