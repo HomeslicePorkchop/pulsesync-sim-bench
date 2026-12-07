@@ -50,15 +50,23 @@ cli() {
   docker compose $files exec -T -e REDISCLI_AUTH "$s" \
     redis-cli --tls --cacert /etc/redis/tls/ca.pem --user pulsesync -p "$port" "$@"
 }
+# Which server is the primary, from the first Sentinel that answers (the
+# pulsesync user may ask a Sentinel, but not run ROLE on a server). Each
+# Sentinel's certificate is for its own name only (pulsesync-backend
+# #158), and since #176 each listens on its own port.
 primary=
-for sp in redis:6379 redis-replica:6380; do
-  if [ "$(cli "${sp%:*}" "${sp#*:}" ROLE 2>/dev/null | head -n 1)" = master ]; then
-    primary=$sp
-    break
-  fi
+for sp in redis-sentinel-1:26379 redis-sentinel-2:26380 redis-sentinel-3:26381; do
+  # shellcheck disable=SC2086 # the compose file arguments
+  primary=$(docker compose $files exec -T -e REDISCLI_AUTH "${sp%:*}" \
+    redis-cli --tls --cacert /etc/redis/tls/ca.pem --tls-expected-peer-name "${sp%:*}.pulsesync.internal" \
+    -p "${sp#*:}" --user pulsesync sentinel get-master-addr-by-name pulsesync 2>/dev/null | head -n 1) || primary=
+  [ -n "$primary" ] && break
 done
-[ -n "$primary" ] || { echo "clear-heartbeats.sh: found no Redis primary (redis or redis-replica)" >&2; exit 1; }
-s=${primary%:*} port=${primary#*:}
+case $primary in
+redis.pulsesync.internal) s=redis port=6379 ;;
+redis-replica.pulsesync.internal) s=redis-replica port=6380 ;;
+*) echo "clear-heartbeats.sh: no Sentinel named the Redis primary (got \"$primary\")" >&2; exit 1 ;;
+esac
 for p in "$@"; do
   # SCAN, not KEYS, so a large keyspace doesn't block Redis.
   keys=$(cli "$s" "$port" --scan --pattern "device:{$p-dev-*}" | wc -l)
