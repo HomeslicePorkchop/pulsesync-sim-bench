@@ -173,8 +173,23 @@ aw_running() {
   tail -n 5 "$RAW/alertwatch.log" >&2
   exit 1
 }
-start=$(date +%s)
 PER=$((N / PROCS))
+# Each simulator keeps up to one connection per device open (its connection
+# pool is sized to its devices), so its open files must allow that: over
+# HTTPS to a remote load balancer, enough requests are in flight to use
+# them, and a common default soft limit of 1,024 would make every request
+# fail (#9). Raise the soft limit to the devices plus some headroom, if the
+# hard limit allows.
+need=$((PER + 512))
+if [ "$(ulimit -Sn)" != unlimited ] && [ "$(ulimit -Sn)" -lt "$need" ]; then
+  hard=$(ulimit -Hn)
+  if [ "$hard" != unlimited ] && [ "$hard" -lt "$need" ]; then
+    echo "run.sh: $PER devices per simulator need $need open files, but the hard limit is $hard; raise it (ulimit -Hn) or use more PROCS" >&2
+    exit 1
+  fi
+  ulimit -n "$need"
+fi
+start=$(date +%s)
 for i in $(seq 1 "$PROCS"); do
   pre=eval; [ "$i" -eq 2 ] && pre=evalb
   log=$RAW/frames.jsonl; [ "$i" -gt 1 ] && log=$RAW/frames-$i.jsonl
