@@ -39,7 +39,7 @@ fi
 files=
 while [ "$1" != -- ]; do files="$files $1"; shift; done
 shift
-REDISCLI_AUTH=$(sed -n 's/^REDIS_PASSWORD=//p' infra/.env | tail -n 1)
+REDISCLI_AUTH=$(sed -n 's/^REDIS_PASSWORD=//p' infra/.env | tail -n 1 | tr -d "\"'\r")
 export REDISCLI_AUTH
 [ -n "$REDISCLI_AUTH" ] || { echo "clear-heartbeats.sh: REDIS_PASSWORD missing from infra/.env" >&2; exit 1; }
 # cli SERVICE PORT ARGS...: redis-cli in that Redis server's container.

@@ -28,9 +28,19 @@ SIM_VM=${SIM_VM:-pulsesync-sim}
 DATA_VM=${DATA_VM:-pulsesync-data}
 DATA_IP=${DATA_IP:-10.10.0.10}
 LIVE_ORIGIN=${LIVE_ORIGIN:-https://$GCP_PROJECT.web.app}
-# uv's version: pyproject.toml's [tool.uv] required-version.
+# uv's version: pyproject.toml's [tool.uv] required-version. And its
+# x86_64 Linux release's SHA-256, pinned here rather than fetched beside the
+# archive, so a replaced release asset is refused too.
 UV_VERSION=0.13.13
+UV_SHA256=f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
 die() { echo "setup-sim-vm.sh: $*" >&2; exit 1; }
+# The values below go into scripts run on the VMs, so they're checked here.
+ip4='[0-9]{1,3}(\.[0-9]{1,3}){3}'
+echo "$DATA_IP" | grep -Eqx "$ip4" && [ "$(printf %s "$DATA_IP" | wc -l)" -eq 0 ] || die "DATA_IP \"$DATA_IP\" isn't an IPv4 address"
+case $LIVE_ORIGIN in
+*[!A-Za-z0-9.:/-]* | "") die "LIVE_ORIGIN \"$LIVE_ORIGIN\" isn't an https:// origin" ;;
+esac
+echo "$LIVE_ORIGIN" | grep -Eqx 'https://[A-Za-z0-9.-]+(:[0-9]+)?' || die "LIVE_ORIGIN \"$LIVE_ORIGIN\" isn't an https:// origin"
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run it from this repo"
 cd "$root"
@@ -47,6 +57,7 @@ ssh_vm() { vm=$1; shift; g compute ssh "$vm" --zone "$GCP_ZONE" --tunnel-through
 scp_to() { g compute scp --zone "$GCP_ZONE" --tunnel-through-iap "$2" "$1:$3"; }
 lb_ip=$(g compute addresses describe pulsesync-lb-ip --global --format 'value(address)') ||
   die "no static IP pulsesync-lb-ip: run make cloud-up in pulsesync-backend first"
+echo "$lb_ip" | grep -Eqx "$ip4" || die "pulsesync-lb-ip's address \"$lb_ip\" isn't an IPv4 address"
 url=https://$lb_ip.sslip.io
 
 tmp=$(mktemp -d)
@@ -55,10 +66,10 @@ trap 'rm -rf "$tmp"; exit 130' INT TERM HUP
 
 echo "== Packing this repo at $(git rev-parse --short HEAD), the backend repo for pulsesync-schemas ($pin), and alertwatch"
 git archive --format=tar.gz -o "$tmp/sim.tgz" HEAD
-# A bare copy of the backend's history, local to this machine: no remote,
-# so nothing of the original's configuration or credentials goes with it.
-git clone -q --bare --no-local "$B" "$tmp/backend.git"
-git -C "$tmp/backend.git" remote remove origin 2>/dev/null || true
+# A new bare repository holding only the pinned commit and its history:
+# none of the checkout's other branches, configuration or credentials.
+git init -q --bare "$tmp/backend.git"
+git -C "$B" push -q "$tmp/backend.git" "$pin:refs/heads/pin"
 tar -czf "$tmp/backend.tgz" -C "$tmp" backend.git
 (cd results/phase3-local/tools && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$tmp/alertwatch" ./alertwatch)
 
@@ -67,7 +78,8 @@ for f in sim.tgz backend.tgz alertwatch; do scp_to "$SIM_VM" "$tmp/$f" "pulsesyn
 
 echo "== Setting up $SIM_VM (git, uv $UV_VERSION, Python, the simulator)"
 # One script, run on the VM: the values it needs are fixed or checked above
-# (an IPv4, a version), so they're safe on its command line.
+# (IPv4 addresses, an origin, a version and a digest), so they're safe on
+# its command line.
 ssh_vm "$SIM_VM" "set -eu
 sudo apt-get -o DPkg::Lock::Timeout=600 -qq update >/dev/null
 sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 -qq install -y git curl python3 ca-certificates >/dev/null
@@ -75,18 +87,17 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 -qq insta
 for n in kafka-1 kafka-2 kafka-3; do
   grep -q \"[[:space:]]\$n\\\$\" /etc/hosts || echo \"$DATA_IP \$n\" | sudo tee -a /etc/hosts >/dev/null
 done
-# uv, checked against the release's own SHA-256.
+# uv, checked against the SHA-256 pinned in this script.
 if [ \"\$(\$HOME/.local/bin/uv --version 2>/dev/null | cut -d' ' -f2)\" != $UV_VERSION ]; then
   d=\$(mktemp -d)
-  base=https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz
-  curl -fsSL -o \$d/uv.tgz \$base && curl -fsSL -o \$d/uv.sha256 \$base.sha256
-  (cd \$d && echo \"\$(cut -d' ' -f1 uv.sha256)  uv.tgz\" | sha256sum -c --quiet)
+  curl -fsSL -o \$d/uv.tgz https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz
+  (cd \$d && echo \"$UV_SHA256  uv.tgz\" | sha256sum -c --quiet)
   mkdir -p \$HOME/.local/bin && tar -xzf \$d/uv.tgz -C \$d && install -m 755 \$d/uv-x86_64-unknown-linux-gnu/uv \$d/uv-x86_64-unknown-linux-gnu/uvx \$HOME/.local/bin/
   rm -rf \$d
 fi
 # The backend repo copy, which git uses in place of GitHub for pulsesync-schemas.
-rm -rf \$HOME/.pulsesync-sim/backend.git && mkdir -p \$HOME/.pulsesync-sim
-tar -xzf pulsesync-setup-backend.tgz -C \$HOME/.pulsesync-sim
+rm -rf \$HOME/.pulsesync-sim/backend.git && (umask 077 && mkdir -p \$HOME/.pulsesync-sim) && chmod 700 \$HOME/.pulsesync-sim
+(umask 077 && tar -xzf pulsesync-setup-backend.tgz -C \$HOME/.pulsesync-sim)
 git config --global url.\"file://\$HOME/.pulsesync-sim/backend.git\".insteadOf ssh://git@github.com/HomeslicePorkchop/pulsesync-backend.git
 # This repo at the commit packed above: replaced, keeping logs/ and results.
 mkdir -p \$HOME/pulsesync-sim-bench
@@ -98,20 +109,22 @@ echo \"simulator: \$(.venv/bin/pulsesync-sim --help >/dev/null && echo ok)\""
 
 echo "== Copying the fleet's key, bench's password and the Kafka CA from $DATA_VM, without displaying them"
 # shellcheck disable=SC2016 # expanded on the VM
-ssh_vm "$SIM_VM" 'umask 077; mkdir -p "$HOME/.pulsesync"'
+ssh_vm "$SIM_VM" 'umask 077; mkdir -p "$HOME/.pulsesync" && chmod 700 "$HOME/.pulsesync"'
 # from_data FILE: the setting's value, or the CA, from the data VM, straight
 # into ~/.pulsesync/FILE on the sim VM.
 from_data() {
-  ssh_vm "$DATA_VM" "$2" | ssh_vm "$SIM_VM" "umask 077; cat > \"\$HOME/.pulsesync/$1\"; test -s \"\$HOME/.pulsesync/$1\""
+  ssh_vm "$DATA_VM" "$2" | ssh_vm "$SIM_VM" "umask 077; f=\"\$HOME/.pulsesync/$1\"; cat > \"\$f\"; chmod 600 \"\$f\"; test -s \"\$f\""
 }
-from_data fleet-key 'sudo sed -n "s/^SIM_FLEET_API_KEY=//p" /opt/pulsesync/infra/.env | tail -n 1 | tr -d "\n"' ||
+# The last line setting it, without quotes or line endings (the values are
+# letters and digits).
+from_data fleet-key 'sudo sed -n "s/^SIM_FLEET_API_KEY=//p" /opt/pulsesync/infra/.env | tail -n 1 | tr -d "\"\047\r\n"' ||
   die "couldn't copy the fleet's key"
-from_data bench-password 'sudo sed -n "s/^KAFKA_BENCH_PASSWORD=//p" /opt/pulsesync/infra/.env | tail -n 1 | tr -d "\n"' ||
+from_data bench-password 'sudo sed -n "s/^KAFKA_BENCH_PASSWORD=//p" /opt/pulsesync/infra/.env | tail -n 1 | tr -d "\"\047\r\n"' ||
   die "couldn't copy bench's password: is KAFKA_BENCH_PASSWORD set on the data VM (cloud-up sets it since pulsesync-backend #179)?"
 from_data kafka-ca.pem 'cat /opt/pulsesync/infra/kafka-tls/ca.pem' || die "couldn't copy the Kafka CA"
 
 echo "== Writing ~/.pulsesync/cloud.env on $SIM_VM"
-ssh_vm "$SIM_VM" "umask 077; cat > \"\$HOME/.pulsesync/cloud.env\" <<EOF
+ssh_vm "$SIM_VM" "umask 077; f=\"\$HOME/.pulsesync/cloud.env\"; cat > \"\$f\" <<EOF
 # run.sh's settings for the GCP deployment, written by setup-sim-vm.sh.
 PROM_URL=http://$DATA_IP:9090
 INGEST_URL=$url/v1/telemetry
@@ -122,7 +135,8 @@ KAFKA_TLS_CA_FILE=\$HOME/.pulsesync/kafka-ca.pem
 KAFKA_SASL_PASSWORD_FILE=\$HOME/.pulsesync/bench-password
 SIM_FLEET_API_KEY_FILE=\$HOME/.pulsesync/fleet-key
 STATS=prometheus
-EOF"
+EOF
+chmod 600 \"\$f\""
 
 echo "Done. On $SIM_VM (gcloud compute ssh $SIM_VM --zone $GCP_ZONE --project $GCP_PROJECT --tunnel-through-iap):"
 echo "  cd ~/pulsesync-sim-bench/results/phase3-local && set -a && . ~/.pulsesync/cloud.env && set +a && tools/run.sh 1000"

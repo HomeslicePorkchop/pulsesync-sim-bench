@@ -78,7 +78,7 @@ pulsesync-backend's `make cloud-up` (#15) creates a sim VM next to the deploymen
    tools/run.sh 1000
    ```
    The results land in `~/pulsesync-sim-bench/results/phase3-local/<TAG>` on the VM; copy them back with `gcloud compute scp --recurse`.
-3. **For the live feed,** get a staff user's token on your machine (pulsesync-backend's `scripts/firebase-token.sh`), copy the token file to the sim VM, and pass it as `run.sh`'s second argument. `LIVE_ORIGIN` is the hosted dashboard's, which the deployment's API allows.
+3. **For the live feed,** get a staff user's token on your machine (pulsesync-backend's `scripts/firebase-token.sh`), copy the token file into `~/.pulsesync/` on the sim VM (only you can read that directory; elsewhere, `chmod 600` it), pass it as `run.sh`'s second argument, and delete it after the run. It's valid for an hour. `LIVE_ORIGIN` is the hosted dashboard's, which the deployment's API allows.
 4. **After each run,** clear the devices' heartbeat state on the data VM (see `tools/clear-heartbeats.sh`'s header for the commands).
 
 **The fleet's rate limit counts per app VM:** each app VM's Kong enforces `SIM_FLEET_RATE_LIMIT` (20,000 frames/s) with its own counters, so with the load balancer spreading the fleet over both, it gets up to 40,000/s in all, and 20,000/s while one app VM is down. Note this in results from the deployment.
