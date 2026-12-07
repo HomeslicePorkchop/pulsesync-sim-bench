@@ -39,9 +39,12 @@ case "$PROCS" in
 *) echo "run.sh: PROCS must be 1 or 2 (only the eval and evalb prefixes are seeded)" >&2; exit 1 ;;
 esac
 case "$N" in "" | *[!0-9]*) echo "run.sh: N must be a whole number of devices" >&2; exit 1 ;; esac
+# Base 10: in bash arithmetic, a leading 0 would mean octal.
+N=$((10#$N))
 PER=$((N / PROCS))
 RAMP=${SIM_RAMP:-$([ "$PER" -gt 1000 ] && echo 30 || echo 0)}
 case "$RAMP" in "" | *[!0-9]*) echo "run.sh: SIM_RAMP must be a whole number of seconds" >&2; exit 1 ;; esac
+RAMP=$((10#$RAMP))
 E=$(cd "$(dirname "$0")" && pwd)
 SIM=$(cd "$E/../../.." && pwd)
 B=${BACKEND:-$SIM/../pulsesync-backend}
@@ -208,7 +211,9 @@ for i in $(seq 1 "$PROCS"); do
 done
 # Command lines are recorded relative to the repo, so no local path is
 # committed.
-(sleep 60; ps -o pid,pcpu,etime,cmd -p "$(IFS=,; echo "${SPS[*]}")" | sed "s#$SIM/##g" >"$OUT/sim-cpu.txt") &
+# ps's %CPU is an average since the process started, so it's sampled 60 s
+# after the ramp, to be mostly the steady part's.
+(sleep $((60 + RAMP)); ps -o pid,pcpu,etime,cmd -p "$(IFS=,; echo "${SPS[*]}")" | sed "s#$SIM/##g" >"$OUT/sim-cpu.txt") &
 for _ in $(seq 1 $((30 + RAMP))); do aw_running; sleep 1; done
 # The burst rotates through the first process's devices, one patient per
 # frame, so no alert is suppressed as a repeat of an open condition.
