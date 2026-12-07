@@ -26,12 +26,25 @@
 # then no infra/.env is needed. STATS says how to record the services' CPU and
 # memory: docker (docker stats on this machine, the default), prometheus (each
 # service instance's process metrics, for a stack on other hosts) or none.
+#
+# SIM_RAMP (seconds) spreads the devices' first frames, and so their
+# connections, over a ramp-up before the run's 130 s (#16): by default 30 s
+# when a simulator has over 1,000 devices, else 0. Opening thousands at once
+# times requests out for tens of seconds. The burst, the steady part and the
+# Prometheus window all start after the ramp.
 set -euo pipefail
 N=$1; TOKEN=${2:-}; PROCS=${PROCS:-1}; TAG=${TAG:-n$N}
 case "$PROCS" in
 1 | 2) ;;
 *) echo "run.sh: PROCS must be 1 or 2 (only the eval and evalb prefixes are seeded)" >&2; exit 1 ;;
 esac
+case "$N" in "" | *[!0-9]*) echo "run.sh: N must be a whole number of devices" >&2; exit 1 ;; esac
+# Base 10: in bash arithmetic, a leading 0 would mean octal.
+N=$((10#$N))
+PER=$((N / PROCS))
+RAMP=${SIM_RAMP:-$([ "$PER" -gt 1000 ] && echo 30 || echo 0)}
+case "$RAMP" in "" | *[!0-9]*) echo "run.sh: SIM_RAMP must be a whole number of seconds" >&2; exit 1 ;; esac
+RAMP=$((10#$RAMP))
 E=$(cd "$(dirname "$0")" && pwd)
 SIM=$(cd "$E/../../.." && pwd)
 B=${BACKEND:-$SIM/../pulsesync-backend}
@@ -114,7 +127,7 @@ if [ -z "$kafka_pw${KAFKA_SASL_PASSWORD_FILE:-}" ]; then
   : "${kafka_pw:?run.sh: KAFKA_BENCH_PASSWORD missing or empty in infra/.env, and no KAFKA_SASL_PASSWORD_FILE (see ../README.md)}"
 fi
 mkdir -p "$OUT" "$RAW"
-DUR=130
+DUR=$((130 + RAMP))
 args=(-out "$OUT/alerts.jsonl" -duration $((DUR+15))s)
 args+=(-live-url "$LIVE_URL")
 [ -n "${LIVE_ORIGIN:-}" ] && args+=(-origin "$LIVE_ORIGIN")
@@ -173,7 +186,6 @@ aw_running() {
   tail -n 5 "$RAW/alertwatch.log" >&2
   exit 1
 }
-PER=$((N / PROCS))
 # Each simulator keeps up to one connection per device open (its connection
 # pool is sized to its devices), so its open files must allow that: over
 # HTTPS to a remote load balancer, enough requests are in flight to use
@@ -194,13 +206,15 @@ for i in $(seq 1 "$PROCS"); do
   pre=eval; [ "$i" -eq 2 ] && pre=evalb
   log=$RAW/frames.jsonl; [ "$i" -gt 1 ] && log=$RAW/frames-$i.jsonl
   PULSESYNC_API_KEY=$SIM_FLEET_API_KEY "$SIM/.venv/bin/pulsesync-sim" --url "$INGEST_URL" --devices "$PER" --rate 1 --device-prefix $pre \
-    --duration $DUR --control-port $((8090 + i)) --frame-log "$log" --seed "$i" >"$RAW/sim-$i.log" 2>&1 &
+    --duration $DUR --ramp "$RAMP" --control-port $((8090 + i)) --frame-log "$log" --seed "$i" >"$RAW/sim-$i.log" 2>&1 &
   SPS+=($!)
 done
 # Command lines are recorded relative to the repo, so no local path is
 # committed.
-(sleep 60; ps -o pid,pcpu,etime,cmd -p "$(IFS=,; echo "${SPS[*]}")" | sed "s#$SIM/##g" >"$OUT/sim-cpu.txt") &
-for _ in $(seq 1 30); do aw_running; sleep 1; done
+# ps's %CPU is an average since the process started, so it's sampled 60 s
+# after the ramp, to be mostly the steady part's.
+(sleep $((60 + RAMP)); ps -o pid,pcpu,etime,cmd -p "$(IFS=,; echo "${SPS[*]}")" | sed "s#$SIM/##g" >"$OUT/sim-cpu.txt") &
+for _ in $(seq 1 $((30 + RAMP))); do aw_running; sleep 1; done
 # The burst rotates through the first process's devices, one patient per
 # frame, so no alert is suppressed as a repeat of an open condition.
 curl_ -XPOST localhost:8091/burst -H 'Content-Type: application/json' -d '{"count": 100, "interval_s": 0.5}' >"$OUT/burst.json"
@@ -208,7 +222,8 @@ sims_running() { for p in "${SPS[@]}"; do kill -0 "$p" 2>/dev/null && return 0; 
 while sims_running; do aw_running; sleep 1; done
 for p in "${SPS[@]}"; do wait "$p" || echo "sim exited $?"; done
 end=$(date +%s)
-echo "$start $end" >"$OUT/window"
+# The ramp-up, third, so analyze.py leaves it out of the steady part too.
+echo "$start $end $RAMP" >"$OUT/window"
 # Each simulator's final counts, including how many critical frames it sent,
 # labelled by process. A simulator that failed at startup logs none.
 for f in "$RAW"/sim-*.log; do
@@ -223,8 +238,9 @@ if [ $aw -ne 0 ]; then
   tail -n 5 "$RAW/alertwatch.log" >&2
   exit 1
 fi
-# Prometheus over the steady part of the run (from 20 s in to the end).
-win=$((end - start - 20))
+# Prometheus over the steady part of the run (from 20 s after the ramp to
+# the end).
+win=$((end - start - 20 - RAMP))
 {
 for qq in 0.5 0.95 0.99; do
   for h in ingest_produce_duration_seconds workers_consume_delay_seconds workers_detect_delay_seconds workers_batch_duration_seconds persist_batch_duration_seconds api_live_delay_seconds; do

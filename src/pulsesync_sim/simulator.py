@@ -44,6 +44,12 @@ class SimulatorConfig:
     timeout_s: float = 5.0
     device_prefix: str = "sim"
     seed: int | None = None
+    # Seconds over which the devices' first frames are spread (#16). With
+    # thousands of devices, starting them all in the first second opens as
+    # many connections at once, and the surge times requests out for tens
+    # of seconds. 0 (or anything up to one period) spreads them over one
+    # period, as always.
+    ramp_s: float = 0.0
 
     def __post_init__(self) -> None:
         if self.devices < 1:
@@ -52,6 +58,8 @@ class SimulatorConfig:
             raise ValueError("rate_hz must be a positive finite number")
         if not (math.isfinite(self.timeout_s) and self.timeout_s > 0):
             raise ValueError("timeout_s must be a positive finite number")
+        if not (math.isfinite(self.ramp_s) and self.ramp_s >= 0):
+            raise ValueError("ramp_s must be a non-negative finite number")
 
 
 @dataclass
@@ -214,8 +222,9 @@ class Simulator:
     async def _device_loop(self, device: Device, stop: asyncio.Event) -> None:
         loop = asyncio.get_running_loop()
         period = 1.0 / self.config.rate_hz
-        # Spread devices across the period so they don't all send at once.
-        next_tick = loop.time() + self._rng.uniform(0.0, period)
+        # Spread devices across the period, or the ramp if it's longer, so
+        # they don't all send (and connect) at once.
+        next_tick = loop.time() + self._rng.uniform(0.0, max(period, self.config.ramp_s))
         while True:
             delay = next_tick - loop.time()
             if delay > 0:

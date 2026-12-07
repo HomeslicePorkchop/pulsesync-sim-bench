@@ -52,6 +52,29 @@ async def test_streams_100_devices_at_1hz(ingest: FakeIngest, start_sim: Callabl
     assert running.simulator.stats.failed == 0
 
 
+async def test_ramp_spreads_the_first_frames(ingest: FakeIngest, start_sim: Callable[..., Running]) -> None:
+    # 200 devices at 1 Hz with a 3 s ramp: the first frames are spread over
+    # 3 s, not crowded into the first second (#16).
+    running = start_sim(url=ingest.url, devices=200, rate_hz=1.0, ramp_s=3.0)
+    await asyncio.sleep(3.5)
+    await running.finish()
+
+    firsts = sorted(min(f.sent_at.ToNanoseconds() for f in frames) for frames in ingest.by_device().values())
+    assert len(firsts) == 200
+    offsets = [(t - firsts[0]) / 1e9 for t in firsts]
+    in_first_second = sum(1 for o in offsets if o < 1.0)
+    # Uniform over 3 s: about a third start in the first second, the rest later.
+    assert in_first_second < 120
+    assert offsets[-1] > 2.0
+    assert running.simulator.stats.failed == 0
+
+
+def test_ramp_must_be_non_negative_and_finite() -> None:
+    for bad in (-1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            SimulatorConfig(url="http://localhost", ramp_s=bad)
+
+
 async def test_every_sent_frame_is_logged(ingest: FakeIngest, start_sim: Callable[..., Running]) -> None:
     running = start_sim(url=ingest.url, devices=5, rate_hz=20.0)
     await wait_for(lambda: len(ingest.frames) >= 50)

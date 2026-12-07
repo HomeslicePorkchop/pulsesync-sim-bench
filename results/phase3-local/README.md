@@ -8,7 +8,7 @@ Load and alert-latency runs against the backend's local compose stack (`make up`
   - Kong 3.9.4;
   - ingest, persist, workers and the API, one instance of each;
   - Kafka (12 telemetry partitions), Redis and TimescaleDB.
-- **Load:** N simulated devices, each sending one frame per second through Kong. 30 s into each run, 100 critical frames go out 0.5 s apart, one per patient (SpO2 82–86 %, below the default instant SpO2 < 90 critical rule), so none is suppressed as a repeat. Each run lasts 130 s. Rates and client round trips leave out the first 20 s.
+- **Load:** N simulated devices, each sending one frame per second through Kong. 30 s into each run, 100 critical frames go out 0.5 s apart, one per patient (SpO2 82–86 %, below the default instant SpO2 < 90 critical rule), so none is suppressed as a repeat. Each run lasts 130 s. Rates and client round trips leave out the first 20 s. With more than 1,000 devices per simulator, `run.sh` first ramps up for 30 s (`SIM_RAMP`, #16): each device's first frame comes at a random point in the ramp, so the simulator doesn't open thousands of connections at once. The run, the burst, the steady part and the Prometheus window then start after it. The runs committed here had no ramp.
 - **Alert timing:** each alert carries the hop timestamps of its triggering frame:
   - `sent_at`, from the simulator;
   - `ingested_at`, from ingest;
@@ -77,7 +77,7 @@ pulsesync-backend's `make cloud-up` (#15) creates a sim VM next to the deploymen
    set -a; . ~/.pulsesync/cloud.env; set +a
    TAG=gcp-n1000 tools/run.sh 1000
    ```
-   Give each cloud run a `TAG` of its own: the local results committed here (`n100`, `n1000`, …) come with the repo, and `run.sh` never writes over a run. The results land in `~/pulsesync-sim-bench/results/phase3-local/<TAG>` on the VM; copy them back with `gcloud compute scp --recurse`.
+   Give each cloud run a `TAG` of its own: the local results committed here (`n100`, `n1000`, …) come with the repo, and `run.sh` never writes over a run. Runs of over 1,000 devices per simulator ramp up for 30 s first (`SIM_RAMP`; set it to 0 for none): without it, 5,000 devices opening connections to the load balancer at once timed out for the first ~40 s (#16). The results land in `~/pulsesync-sim-bench/results/phase3-local/<TAG>` on the VM; copy them back with `gcloud compute scp --recurse`.
 3. **For the live feed,** get a staff user's token on your machine (pulsesync-backend's `scripts/firebase-token.sh`), copy the token file into `~/.pulsesync/` on the sim VM (only you can read that directory; elsewhere, `chmod 600` it), pass it as `run.sh`'s second argument, and delete it after the run. It's valid for an hour. `LIVE_ORIGIN` is the hosted dashboard's, which the deployment's API allows.
 4. **After each run,** once the backlog has drained (the workers' consumer lag back to 0 in Grafana, a few seconds after the run), clear the devices' heartbeat state on the data VM (see `tools/clear-heartbeats.sh`'s header for the commands). Cleared earlier, frames still in the backlog would record the devices again.
 
@@ -104,7 +104,7 @@ The backend behind Kong kept up throughout: in run 4, ingest's produce p99 was 8
   - `window`: the run's start and end, in Unix seconds;
   - `burst.json`: the simulator's reply to the burst request, which only echoes it;
   - `sim-stopped.txt`: each simulator's final counts (frames sent and accepted, critical frames sent), one line per process, labelled with its log's name (`sim` in the first three runs; in the others, `sim-1` is the process that received the burst);
-  - `sim-cpu.txt`: the simulators' CPU use, 60 s in. Only `n5000x2` and `n1000ws` have it, since it was added after the first three runs.
+  - `sim-cpu.txt`: the simulators' CPU use, 60 s in (after the ramp-up, if any), as `ps` reports it: an average since the process started. Only `n5000x2` and `n1000ws` have it, since it was added after the first three runs.
 - The frame logs (35–180 MB per run) and the process logs are kept out of git, under `logs/phase3-local/<run>/`.
 - `tools/`: `run.sh` (one run), `analyze.py` (its summary), and `alertwatch` (the alert recorder, in Go, built against a checkout of pulsesync-backend next to this repo).
 
@@ -131,7 +131,7 @@ To run again, move the existing run directories away first: `run.sh` won't overw
 
      `run.sh` stops the load as soon as alertwatch exits, rather than running it to the end, and fails rather than writing a run without Kafka alerts. A shorter interruption mid-run isn't reported: the client reconnects and carries on from where it was, so its alerts arrive late and their recorded times include the gap. A live feed (`-token`) that drops mid-run is only logged, since the results rest on the Kafka side; check `alertwatch.log` for `live:` errors.
    - **Ports:** `run.sh` finds the local stack's host ports in the backend's `infra/.env` (`PROMETHEUS_HOST_PORT`, `KONG_PROXY_HOST_PORT`, `KAFKA_1_HOST_PORT` to `KAFKA_3_HOST_PORT`), or uses compose's defaults (9090, 8000, 9094/9096/9097). To point it elsewhere, set `PROM_URL`, `INGEST_URL`, `LIVE_URL` and `KAFKA_BROKERS` (#9).
-   - **Container stats:** `STATS=docker` (the default) records `docker stats` on this machine; `STATS=prometheus` records each backend service instance's CPU and memory from Prometheus instead, in the same format, for a stack on other hosts. It covers only the five services (ingest, persist, workers, alerts, api), as only they export process metrics: not Kong, Kafka, Redis or TimescaleDB, which `docker stats` did record locally. `STATS=none` records nothing.
+   - **Container stats:** `STATS=docker` (the default) records `docker stats` on this machine; `STATS=prometheus` records each backend service instance's CPU and memory from Prometheus instead, in the same format, for a stack on other hosts. It covers only the five services (ingest, persist, workers, alerts, api), as only they export process metrics: not Kong, Kafka, Redis or TimescaleDB, which `docker stats` did record locally. `STATS=none` records nothing. The means `analyze.py` gives cover the whole run, including a ramp-up (`SIM_RAMP`), so with one they're somewhat lower than the steady part's; the maxima aren't affected.
 4. **From `results/phase3-local`,** run each load:
    ```sh
    tools/run.sh 100
