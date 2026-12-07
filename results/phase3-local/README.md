@@ -60,6 +60,29 @@ Client round trips are over every frame sent in the steady part of the run (11,0
   A quantile that is exactly q × 5 ms (such as `api_live_delay_seconds` in `n100`: 2.50, 4.75 and 4.96 ms) only means every observation was under 5 ms. The alert hop times come from timestamps instead, and are exact.
 - `n1000ws` carried 100 frames/s of other load (see Results).
 
+## Running against the GCP deployment
+
+pulsesync-backend's `make cloud-up` (#15) creates a sim VM next to the deployment, in the same region, so the load doesn't cross a home connection and its clock is synced by Google's metadata server. `cloud-up` also registers the `eval` (5,000) and `evalb` (2,500) devices and the `bench` Kafka user (pulsesync-backend#179).
+
+1. **Set up the sim VM** from your machine, in this repo's root, with this repo's changes committed (the VM gets `HEAD`) and pulsesync-backend checked out next to it: `results/phase3-local/tools/setup-sim-vm.sh`. It's safe to re-run. It:
+   - installs git, uv (checked against its release's SHA-256) and, through uv, Python, then the simulator with `uv sync --locked`;
+   - gets pulsesync-schemas from a copy of the backend repo made on your machine, so the VM holds no GitHub credential;
+   - copies alertwatch, built on your machine;
+   - maps the Kafka nodes' names, `kafka-1` to `kafka-3`, to the data VM in `/etc/hosts`;
+   - pipes the fleet's API key, `bench`'s password and the Kafka CA from the data VM into `~/.pulsesync/` on the sim VM, readable only by you, never displayed;
+   - writes `~/.pulsesync/cloud.env` with `run.sh`'s settings for the deployment: the load balancer's `https://` and `wss://` URLs, Prometheus on the data VM's private address, the Kafka brokers, the files above, and `STATS=prometheus`.
+2. **On the sim VM** (`gcloud compute ssh pulsesync-sim --zone us-east1-b --project pulsesync-48c25 --tunnel-through-iap`):
+   ```sh
+   cd ~/pulsesync-sim-bench/results/phase3-local
+   set -a; . ~/.pulsesync/cloud.env; set +a
+   tools/run.sh 1000
+   ```
+   The results land in `~/pulsesync-sim-bench/results/phase3-local/<TAG>` on the VM; copy them back with `gcloud compute scp --recurse`.
+3. **For the live feed,** get a staff user's token on your machine (pulsesync-backend's `scripts/firebase-token.sh`), copy the token file to the sim VM, and pass it as `run.sh`'s second argument. `LIVE_ORIGIN` is the hosted dashboard's, which the deployment's API allows.
+4. **After each run,** clear the devices' heartbeat state on the data VM (see `tools/clear-heartbeats.sh`'s header for the commands).
+
+**The fleet's rate limit counts per app VM:** each app VM's Kong enforces `SIM_FLEET_RATE_LIMIT` (20,000 frames/s) with its own counters, so with the load balancer spreading the fleet over both, it gets up to 40,000/s in all, and 20,000/s while one app VM is down. Note this in results from the deployment.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
@@ -96,7 +119,8 @@ To run again, move the existing run directories away first: `run.sh` won't overw
      - alerts arrived but none for the run's patients (`-patients` doesn't match the seeded prefix).
 
      `run.sh` stops the load as soon as alertwatch exits, rather than running it to the end, and fails rather than writing a run without Kafka alerts. A shorter interruption mid-run isn't reported: the client reconnects and carries on from where it was, so its alerts arrive late and their recorded times include the gap. A live feed (`-token`) that drops mid-run is only logged, since the results rest on the Kafka side; check `alertwatch.log` for `live:` errors.
-   - **Ports:** `run.sh` expects the stack on its default host ports (Prometheus 9090, Kong 8000, Kafka 9094); see #9.
+   - **Ports:** `run.sh` finds the local stack's host ports in the backend's `infra/.env` (`PROMETHEUS_HOST_PORT`, `KONG_PROXY_HOST_PORT`, `KAFKA_1_HOST_PORT` to `KAFKA_3_HOST_PORT`), or uses compose's defaults (9090, 8000, 9094/9096/9097). To point it elsewhere, set `PROM_URL`, `INGEST_URL`, `LIVE_URL` and `KAFKA_BROKERS` (#9).
+   - **Container stats:** `STATS=docker` (the default) records `docker stats` on this machine; `STATS=prometheus` records each backend service instance's CPU and memory from Prometheus instead, in the same format, for a stack on other hosts; `STATS=none` records nothing.
 4. **From `results/phase3-local`,** run each load:
    ```sh
    tools/run.sh 100
@@ -110,7 +134,8 @@ To run again, move the existing run directories away first: `run.sh` won't overw
 6. **From `results/phase3-local`,** summarize a run with `python3 tools/analyze.py <run>`, for example `python3 tools/analyze.py n100`. It finds the frame logs under `logs/phase3-local/<run>` itself. `run.sh` prints the command when it finishes.
    - **Which alerts it times:** only the burst's. An alert belongs to the burst when its triggering frame (its `sent_ns`) is one of the burst's critical frames for that patient, as marked in the frame log. Only instant rules' alerts are timed, one per critical frame: the earliest detected. Windowed rules' alerts aren't, even when they cite a critical frame. The summary says how many of the critical frames raised one, and how many ingest accepted. It warns on stderr when a critical frame raised several alerts or a windowed one, when no alert matches any critical frame (frame logs from another run, say), and when no alert was recorded at all.
    - **Other alerts** are counted by kind, not timed: for example `other device_connection warning: 100`. The current backend raises that alert for each device a few seconds after the simulator stops and the device goes silent, and its triggering frame is the device's last one. Windowed rules also fire seconds after their frame. Timed, these alerts would swamp the burst's in the quantiles. Records from before #12 have no kind, and are counted as `unknown (not recorded)`.
-7. **Remove the test patients afterwards.** Their devices must be deleted explicitly, since deleting a patient only unassigns its devices. Some of the telemetry may already be compressed, so lift TimescaleDB's decompression limit for that transaction:
+7. **Clear the devices' heartbeat state after each run.** A device that stops sending is reported disconnected, and its disconnect alert repeats for up to 24 h, so the next run would record them. From this repo's root, with the stack running: `results/phase3-local/tools/clear-heartbeats.sh` (`BACKEND` names the backend checkout if it isn't `../pulsesync-backend`). It deletes the `eval` and `evalb` devices' state in Redis, on whichever server is the primary.
+8. **Remove the test patients afterwards.** Their devices must be deleted explicitly, since deleting a patient only unassigns its devices. Some of the telemetry may already be compressed, so lift TimescaleDB's decompression limit for that transaction:
    ```sql
    BEGIN;
    SET LOCAL timescaledb.max_tuples_decompressed_per_dml_transaction = 0;

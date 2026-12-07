@@ -16,6 +16,16 @@
 # KAFKA_SASL_PASSWORD (or KAFKA_SASL_PASSWORD_FILE), KAFKA_TLS_CA_FILE and
 # KAFKA_BROKERS. LIVE_URL and LIVE_ORIGIN change the live feed's address
 # and Origin.
+#
+# Where the stack is (#9): locally, the backend checkout's infra/.env gives
+# its host ports (PROMETHEUS_HOST_PORT, KONG_PROXY_HOST_PORT and
+# KAFKA_N_HOST_PORT), or compose's defaults. Elsewhere (the GCP sim VM, see
+# ../README.md), set PROM_URL, INGEST_URL, LIVE_URL, KAFKA_BROKERS and
+# KAFKA_TLS_CA_FILE, and give the fleet's key in a file,
+# SIM_FLEET_API_KEY_FILE, and bench's password in KAFKA_SASL_PASSWORD_FILE;
+# then no infra/.env is needed. STATS says how to record the services' CPU and
+# memory: docker (docker stats on this machine, the default), prometheus (each
+# service instance's process metrics, for a stack on other hosts) or none.
 set -euo pipefail
 N=$1; TOKEN=${2:-}; PROCS=${PROCS:-1}; TAG=${TAG:-n$N}
 case "$PROCS" in
@@ -32,8 +42,29 @@ for d in "$OUT" "$RAW"; do
     exit 1
   fi
 done
+# Only the settings named are read from infra/.env; the file isn't run, and
+# the values aren't printed. A missing line, or no file, gives an empty
+# value.
+envf=$B/infra/.env
+env_setting() {
+  [ -f "$envf" ] || return 0
+  { grep -m1 "^$1=" "$envf" || true; } | cut -d= -f2- | tr -d '\r' | sed "s/^[\"']//; s/[\"']\$//"
+}
+# port SETTING DEFAULT: a host port from infra/.env, or compose's default.
+port() { v=$(env_setting "$1"); case $v in '' | *[!0-9]*) echo "$2" ;; *) echo "$v" ;; esac; }
+PROM_URL=${PROM_URL:-http://127.0.0.1:$(port PROMETHEUS_HOST_PORT 9090)}
+kong=$(port KONG_PROXY_HOST_PORT 8000)
+INGEST_URL=${INGEST_URL:-http://localhost:$kong/v1/telemetry}
+LIVE_URL=${LIVE_URL:-ws://localhost:$kong/v1/live}
+KAFKA_BROKERS=${KAFKA_BROKERS:-localhost:$(port KAFKA_1_HOST_PORT 9094),localhost:$(port KAFKA_2_HOST_PORT 9096),localhost:$(port KAFKA_3_HOST_PORT 9097)}
+export KAFKA_BROKERS
+STATS=${STATS:-docker}
+case "$STATS" in
+docker | prometheus | none) ;;
+*) echo "run.sh: STATS must be docker, prometheus or none" >&2; exit 1 ;;
+esac
 curl_() { curl -fsS -m 10 "$@"; }
-q() { curl_ 'http://127.0.0.1:9090/api/v1/query' --data-urlencode "query=$1" ${2:+--data-urlencode "time=$2"}; }
+q() { curl_ "$PROM_URL/api/v1/query" --data-urlencode "query=$1" ${2:+--data-urlencode "time=$2"}; }
 # Any other load (another simulator still running) would skew the results.
 # The rate covers the last 15 s (three scrapes), and the previous run's frames
 # can still be in it, so wait up to 90 s for it to reach 0. An empty result
@@ -53,12 +84,14 @@ while :; do
   fi
   sleep 5; waited=$((waited + 5))
 done
-# Only the settings named are read from infra/.env; the file isn't run, and
-# the values aren't printed. A missing line gives an empty value, which is
-# reported below.
-env_setting() { { grep -m1 "^$1=" "$B/infra/.env" || true; } | cut -d= -f2- | tr -d '\r' | sed "s/^[\"']//; s/[\"']\$//"; }
-SIM_FLEET_API_KEY=$(env_setting SIM_FLEET_API_KEY)
-: "${SIM_FLEET_API_KEY:?run.sh: SIM_FLEET_API_KEY missing from infra/.env}"
+# The fleet's key: from the file SIM_FLEET_API_KEY_FILE names (on a machine
+# without the backend's infra/.env), else from infra/.env.
+if [ -n "${SIM_FLEET_API_KEY_FILE:-}" ]; then
+  SIM_FLEET_API_KEY=$(tr -d '\r\n' <"$SIM_FLEET_API_KEY_FILE")
+else
+  SIM_FLEET_API_KEY=$(env_setting SIM_FLEET_API_KEY)
+fi
+: "${SIM_FLEET_API_KEY:?run.sh: no fleet key: set SIM_FLEET_API_KEY_FILE, or SIM_FLEET_API_KEY in the backend infra/.env}"
 # The Kafka password reaches alertwatch alone, through its environment,
 # never its command line, where other processes could read it.
 # infra/.env holds only bench's password, so another user needs its own.
@@ -69,12 +102,12 @@ if [ -z "$kafka_pw${KAFKA_SASL_PASSWORD_FILE:-}" ]; then
     exit 1
   fi
   kafka_pw=$(env_setting KAFKA_BENCH_PASSWORD)
-  : "${kafka_pw:?run.sh: KAFKA_BENCH_PASSWORD missing or empty in infra/.env (see ../README.md)}"
+  : "${kafka_pw:?run.sh: KAFKA_BENCH_PASSWORD missing or empty in infra/.env, and no KAFKA_SASL_PASSWORD_FILE (see ../README.md)}"
 fi
 mkdir -p "$OUT" "$RAW"
 DUR=130
 args=(-out "$OUT/alerts.jsonl" -duration $((DUR+15))s)
-[ -n "${LIVE_URL:-}" ] && args+=(-live-url "$LIVE_URL")
+args+=(-live-url "$LIVE_URL")
 [ -n "${LIVE_ORIGIN:-}" ] && args+=(-origin "$LIVE_ORIGIN")
 [ -n "$TOKEN" ] && args+=(-token "$TOKEN" -wards eval-ward-01,eval-ward-02,eval-ward-03,eval-ward-04)
 KAFKA_SASL_PASSWORD=$kafka_pw KAFKA_TLS_CA_FILE=${KAFKA_TLS_CA_FILE:-$B/infra/kafka-tls/ca.pem} \
@@ -96,7 +129,30 @@ if ! grep -q 'recording$' "$RAW/alertwatch.log"; then
   tail -n 5 "$RAW/alertwatch.log" >&2
   exit 1
 fi
-(while kill -0 $AW 2>/dev/null; do docker stats --no-stream --format '{{json .}}' >>"$OUT/stats.jsonl"; sleep 5; done) &
+# stats_prom writes each service instance's CPU (over the last 30 s) and
+# resident memory, from Prometheus, in docker stats' format, which
+# analyze.py reads: Name <job>-<instance>, CPUPerc, MemUsage. For a stack
+# on other hosts, where docker stats here would see none of it. A failed
+# query skips that sample.
+stats_prom() {
+  cpu=$(q 'rate(process_cpu_seconds_total{job=~"ingest|persist|workers|alerts|api"}[30s])') || return 0
+  mem=$(q 'process_resident_memory_bytes{job=~"ingest|persist|workers|alerts|api"}') || return 0
+  python3 -c '
+import json, sys
+cpu, mem = (json.loads(a)["data"]["result"] for a in sys.argv[1:3])
+m = {(r["metric"]["job"], r["metric"]["instance"]): float(r["value"][1]) for r in mem}
+for r in cpu:
+    k = (r["metric"]["job"], r["metric"]["instance"])
+    print(json.dumps({"Name": "%s-%s" % k, "CPUPerc": "%.2f%%" % (100 * float(r["value"][1])),
+                      "MemUsage": "%.1fMiB / -" % (m.get(k, 0) / 2**20)}))
+' "$cpu" "$mem"
+}
+: >"$OUT/stats.jsonl"
+case "$STATS" in
+docker) (while kill -0 $AW 2>/dev/null; do docker stats --no-stream --format '{{json .}}' >>"$OUT/stats.jsonl"; sleep 5; done) & ;;
+prometheus) (while kill -0 $AW 2>/dev/null; do stats_prom >>"$OUT/stats.jsonl"; sleep 5; done) & ;;
+none) (while kill -0 $AW 2>/dev/null; do sleep 5; done) & ;;
+esac
 ST=$!
 # aw_running stops the run as soon as alertwatch has exited, which it only
 # does early on an error, rather than running the rest of the load for
@@ -113,7 +169,7 @@ PER=$((N / PROCS))
 for i in $(seq 1 "$PROCS"); do
   pre=eval; [ "$i" -eq 2 ] && pre=evalb
   log=$RAW/frames.jsonl; [ "$i" -gt 1 ] && log=$RAW/frames-$i.jsonl
-  PULSESYNC_API_KEY=$SIM_FLEET_API_KEY "$SIM/.venv/bin/pulsesync-sim" --devices "$PER" --rate 1 --device-prefix $pre \
+  PULSESYNC_API_KEY=$SIM_FLEET_API_KEY "$SIM/.venv/bin/pulsesync-sim" --url "$INGEST_URL" --devices "$PER" --rate 1 --device-prefix $pre \
     --duration $DUR --control-port $((8090 + i)) --frame-log "$log" --seed "$i" >"$RAW/sim-$i.log" 2>&1 &
   SPS+=($!)
 done
