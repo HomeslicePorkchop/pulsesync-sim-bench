@@ -36,7 +36,9 @@ if [ -f infra/compose.data-vm.yml ] && grep -q '^DATA_BIND_IP=.' infra/.env; the
 else
   set -- -f infra/docker-compose.yml -- "$@"
 fi
-files=
+# The project infra/.env names, as the backend's make targets pass it.
+project=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' infra/.env | tail -n 1 | tr -d "\"'\r")
+files="-p ${project:-pulsesync}"
 while [ "$1" != -- ]; do files="$files $1"; shift; done
 shift
 REDISCLI_AUTH=$(sed -n 's/^REDIS_PASSWORD=//p' infra/.env | tail -n 1 | tr -d "\"'\r")
@@ -73,6 +75,6 @@ for p in "$@"; do
   cli "$s" "$port" --scan --pattern "device:{$p-dev-*}" | sed 's/^/DEL /' | cli "$s" "$port" >/dev/null
   members=$(cli "$s" "$port" ZRANGE device-heartbeats 0 -1 | grep -c "^$p-dev-" || true)
   cli "$s" "$port" ZRANGE device-heartbeats 0 -1 | grep "^$p-dev-" | sed 's/^/ZREM device-heartbeats /' |
-    cli "$s" "$port" >/dev/null || true
+    cli "$s" "$port" >/dev/null
   echo "$p: forgot $keys devices' state and $members sweep entries (on $s)"
 done

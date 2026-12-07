@@ -50,8 +50,17 @@ env_setting() {
   [ -f "$envf" ] || return 0
   { grep -m1 "^$1=" "$envf" || true; } | cut -d= -f2- | tr -d '\r' | sed "s/^[\"']//; s/[\"']\$//"
 }
-# port SETTING DEFAULT: a host port from infra/.env, or compose's default.
-port() { v=$(env_setting "$1"); case $v in '' | *[!0-9]*) echo "$2" ;; *) echo "$v" ;; esac; }
+# port SETTING DEFAULT: a host port as compose finds it: from the shell if
+# it's set there, else the last line setting it in infra/.env (export, = or
+# :, quotes and a trailing comment allowed), else compose's default.
+port() {
+  v=$(printenv "$1" || true)
+  if [ -z "$v" ] && [ -f "$envf" ]; then
+    v=$(tr -d '\r' <"$envf" | sed -nE "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" | tail -n 1 |
+      sed -E "s/^\"([^\"]*)\".*/\\1/;t;s/^'([^']*)'.*/\\1/;t;s/^#.*//;s/[[:space:]]#.*//;s/[[:space:]]+\$//")
+  fi
+  case $v in '' | *[!0-9]*) echo "$2" ;; *) echo "$v" ;; esac
+}
 PROM_URL=${PROM_URL:-http://127.0.0.1:$(port PROMETHEUS_HOST_PORT 9090)}
 kong=$(port KONG_PROXY_HOST_PORT 8000)
 INGEST_URL=${INGEST_URL:-http://localhost:$kong/v1/telemetry}
@@ -150,7 +159,7 @@ for r in cpu:
 : >"$OUT/stats.jsonl"
 case "$STATS" in
 docker) (while kill -0 $AW 2>/dev/null; do docker stats --no-stream --format '{{json .}}' >>"$OUT/stats.jsonl"; sleep 5; done) & ;;
-prometheus) (while kill -0 $AW 2>/dev/null; do stats_prom >>"$OUT/stats.jsonl"; sleep 5; done) & ;;
+prometheus) (while kill -0 $AW 2>/dev/null; do stats_prom >>"$OUT/stats.jsonl" || true; sleep 5; done) & ;;
 none) (while kill -0 $AW 2>/dev/null; do sleep 5; done) & ;;
 esac
 ST=$!

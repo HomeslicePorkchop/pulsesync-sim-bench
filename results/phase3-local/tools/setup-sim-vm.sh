@@ -20,7 +20,9 @@
 # Then, on the sim VM:
 #   cd ~/pulsesync-sim-bench/results/phase3-local
 #   set -a; . ~/.pulsesync/cloud.env; set +a
-#   tools/run.sh 1000
+#   TAG=gcp-n1000 tools/run.sh 1000
+# (a TAG of its own: the local results committed here, n1000 and the rest,
+# come with the repo, and run.sh never writes over a run.)
 set -eu
 GCP_PROJECT=${GCP_PROJECT:-pulsesync-48c25}
 GCP_ZONE=${GCP_ZONE:-us-east1-b}
@@ -44,7 +46,7 @@ echo "$LIVE_ORIGIN" | grep -Eqx 'https://[A-Za-z0-9.-]+(:[0-9]+)?' || die "LIVE_
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run it from this repo"
 cd "$root"
-[ -z "$(git status --porcelain)" ] || die "the worktree has uncommitted changes; the VM gets HEAD, so commit them first"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || die "the worktree has uncommitted changes; the VM gets HEAD, so commit them first"
 B=${BACKEND:-$root/../pulsesync-backend}
 [ -d "$B/.git" ] || [ -f "$B/.git" ] || die "no backend checkout at $B; set BACKEND"
 pin=$(sed -n 's/.*pulsesync-backend\.git?subdirectory=gen%2Fpython&rev=\([0-9a-f]\{40\}\).*/\1/p' uv.lock | head -n 1)
@@ -84,8 +86,10 @@ ssh_vm "$SIM_VM" "set -eu
 sudo apt-get -o DPkg::Lock::Timeout=600 -qq update >/dev/null
 sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 -qq install -y git curl python3 ca-certificates >/dev/null
 # The Kafka nodes' advertised names (pulsesync-backend #176), on the data VM.
+# Any earlier lines for them are replaced, so a changed address takes.
 for n in kafka-1 kafka-2 kafka-3; do
-  grep -q \"[[:space:]]\$n\\\$\" /etc/hosts || echo \"$DATA_IP \$n\" | sudo tee -a /etc/hosts >/dev/null
+  sudo sed -i \"/[[:space:]]\$n\\\$/d\" /etc/hosts
+  echo \"$DATA_IP \$n\" | sudo tee -a /etc/hosts >/dev/null
 done
 # uv, checked against the SHA-256 pinned in this script.
 if [ \"\$(\$HOME/.local/bin/uv --version 2>/dev/null | cut -d' ' -f2)\" != $UV_VERSION ]; then
@@ -99,13 +103,15 @@ fi
 rm -rf \$HOME/.pulsesync-sim/backend.git && (umask 077 && mkdir -p \$HOME/.pulsesync-sim) && chmod 700 \$HOME/.pulsesync-sim
 (umask 077 && tar -xzf pulsesync-setup-backend.tgz -C \$HOME/.pulsesync-sim)
 git config --global url.\"file://\$HOME/.pulsesync-sim/backend.git\".insteadOf ssh://git@github.com/HomeslicePorkchop/pulsesync-backend.git
-# This repo at the commit packed above: replaced, keeping logs/ and results.
+# This repo at the commit packed above, extracted over the last one: files
+# it no longer has stay, as do logs/ and the runs' results.
 mkdir -p \$HOME/pulsesync-sim-bench
 tar -xzf pulsesync-setup-sim.tgz -C \$HOME/pulsesync-sim-bench
 install -m 755 pulsesync-setup-alertwatch \$HOME/pulsesync-sim-bench/results/phase3-local/tools/alertwatch/alertwatch
 rm -f pulsesync-setup-sim.tgz pulsesync-setup-backend.tgz pulsesync-setup-alertwatch
 cd \$HOME/pulsesync-sim-bench && \$HOME/.local/bin/uv sync --locked --quiet
-echo \"simulator: \$(.venv/bin/pulsesync-sim --help >/dev/null && echo ok)\""
+.venv/bin/pulsesync-sim --help >/dev/null
+echo \"simulator: ok\""
 
 echo "== Copying the fleet's key, bench's password and the Kafka CA from $DATA_VM, without displaying them"
 # shellcheck disable=SC2016 # expanded on the VM
@@ -139,4 +145,4 @@ EOF
 chmod 600 \"\$f\""
 
 echo "Done. On $SIM_VM (gcloud compute ssh $SIM_VM --zone $GCP_ZONE --project $GCP_PROJECT --tunnel-through-iap):"
-echo "  cd ~/pulsesync-sim-bench/results/phase3-local && set -a && . ~/.pulsesync/cloud.env && set +a && tools/run.sh 1000"
+echo "  cd ~/pulsesync-sim-bench/results/phase3-local && set -a && . ~/.pulsesync/cloud.env && set +a && TAG=gcp-n1000 tools/run.sh 1000"
