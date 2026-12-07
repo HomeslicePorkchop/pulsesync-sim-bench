@@ -114,6 +114,22 @@ Two changes were tried and dropped; the measurements are on #195:
 
 Reaching 5,000 frames/s needs either a bigger data VM (the project's CPU quota is full) or rule checks that don't read windows back from Redis.
 
+**Load sweep (#20, 2026-12-07):** one run at each target rate on the GCP deployment (main after pulsesync-backend#196, `PROCS=2`, tags `gcp-sweep-<N>`), with the sim devices' heartbeats cleared after each. The runs of over 1,000 devices per simulator ramped up for 30 s. Rates are over the steady part; latencies are for the 100 critical burst frames (fewer when the simulators fell behind); client errors are requests that timed out (5 s).
+
+| Target (frames/s) | Accepted (frames/s) | Windowed by the workers (frames/s) | Kafka → workers p50 / p99 | Sent → alert published p50 / p99 | Client errors |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 990 | 991 | 13 / 95 ms | 25 / 127 ms | 1.3% |
+| 2,000 | 1,997 | 1,998 | 35 / 90 ms | 59 / 125 ms | 0.3% |
+| 3,000 | 2,962 | 2,960 | 112 / 271 ms | 177 / 438 ms | 0.2% |
+| 4,000 | 3,251 | 3,264 | 108 / 340 ms | 211 / 656 ms | 1.8% |
+| 5,000 | 3,548 | 2,929 | 3.8 / 20.4 s | 4.5 / 20.9 s | 2.7% |
+
+**The knee is between about 3,250 and 3,550 frames/s.**
+- **Up to about 3,250 frames/s,** the workers keep pace with ingest. Kafka → workers stays under 350 ms at p99, and a critical frame's alert is published within 0.7 s at p99.
+- **At about 3,550 frames/s,** the workers fall behind: they window 2,929 frames/s, their backlog grows for the whole run, and alerts wait up to 21 s in Kafka. 5 of the 50 critical frames' alerts hadn't been published when the recording ended. That's the data-VM limit above.
+- **The limit varies between runs.** The single runs above windowed 3,860–3,990 frames/s before falling behind; this sweep's last run, after four others, windowed less.
+- **The simulators sent less than the target at 4,000 and 5,000.** Each simulated device waits for a reply before its next frame, so slower replies and timeouts lower its rate (#18). Latency stays flat in the tens to low hundreds of milliseconds until the knee, then jumps by two orders of magnitude.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
