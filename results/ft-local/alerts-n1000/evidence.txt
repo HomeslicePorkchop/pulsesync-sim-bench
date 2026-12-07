@@ -1,0 +1,7 @@
+# alerts run: one copy of the alert service stopped at 10:34:44.796 UTC; 249 frames got 503 from 10:36:04.131 to 10:36:04.203 UTC (79.3-79.4 s after the stop). lb's own log lines around it, verbatim, with docker's timestamps (docker logs -t), in time order, saved from the ps141 stack (pulsesync-backend#141).
+
+2026-12-07T10:36:03.231793979Z [WARNING]  (8) : Server kong/kong1 is DOWN, reason: Layer7 timeout, check duration: 1002ms. 1 active and 0 backup servers left. 11 sessions active, 0 requeued, 0 remaining in queue.
+2026-12-07T10:36:04.129235742Z [WARNING]  (8) : Server kong/kong2 is DOWN, reason: Layer7 timeout, check duration: 1001ms. 0 active and 0 backup servers left. 8 sessions active, 0 requeued, 0 remaining in queue.
+2026-12-07T10:36:04.129239833Z [ALERT]    (8) : backend 'kong' has no server available!
+2026-12-07T10:36:04.236834772Z [WARNING]  (8) : Server kong/kong1 is UP, reason: Layer7 check passed, code: 200, check duration: 2ms. 1 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.
+2026-12-07T10:36:05.007604322Z [WARNING]  (8) : Server kong/kong2 is UP, reason: Layer7 check passed, code: 200, check duration: 3ms. 2 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.

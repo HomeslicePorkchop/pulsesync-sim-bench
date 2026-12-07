@@ -1,0 +1,50 @@
+# Redis primary stopped at 10:12:01.657 UTC (fault.json stopped_ns). Lines copied verbatim from the ps141 stack's container logs (pulsesync-backend#141); each section is a selection, in log order. The workers back off between retries of a failed step, doubling from 100 ms up to 5 s.
+
+## redis-1: shutting down
+1:signal-handler (1796638321) Received SIGTERM scheduling shutdown...
+1:M 07 Dec 2026 10:12:02.319 # Redis is now ready to exit, bye bye...
+
+## redis-sentinel-3: first to mark the primary down, and led the failover
+1:X 07 Dec 2026 10:12:07.333 # +sdown master pulsesync redis.pulsesync.internal 6379
+1:X 07 Dec 2026 10:12:08.474 # +odown master pulsesync redis.pulsesync.internal 6379 #quorum 2/2
+1:X 07 Dec 2026 10:12:08.474 # +try-failover master pulsesync redis.pulsesync.internal 6379
+1:X 07 Dec 2026 10:12:09.552 # +switch-master pulsesync redis.pulsesync.internal 6379 redis-replica.pulsesync.internal 6380
+
+## redis-sentinel-2
+1:X 07 Dec 2026 10:12:08.394 # +sdown master pulsesync redis.pulsesync.internal 6379
+1:X 07 Dec 2026 10:12:08.498 # +odown master pulsesync redis.pulsesync.internal 6379 #quorum 2/2
+
+## redis-sentinel-1
+1:X 07 Dec 2026 10:12:08.442 # +sdown master pulsesync redis.pulsesync.internal 6379
+1:X 07 Dec 2026 10:12:08.510 # +odown master pulsesync redis.pulsesync.internal 6379 #quorum 3/2
+1:X 07 Dec 2026 10:12:09.568 # +switch-master pulsesync redis.pulsesync.internal 6379 redis-replica.pulsesync.internal 6380
+1:X 07 Dec 2026 10:12:14.648 # +sdown slave redis.pulsesync.internal:6379 redis.pulsesync.internal 6379 @ pulsesync redis-replica.pulsesync.internal 6380
+
+## workers-1: Redis errors, the second pass after the failover, and the lost group membership
+{"time":"2026-12-07T10:12:02.964060017Z","level":"WARN","msg":"redis: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","service":"workers"}
+{"time":"2026-12-07T10:12:03.893971863Z","level":"WARN","msg":"window write failed; retrying","service":"workers","error":"window: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":1,"frames":9}
+{"time":"2026-12-07T10:12:05.779856893Z","level":"WARN","msg":"window write failed; retrying","service":"workers","error":"window: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":2,"frames":9}
+{"time":"2026-12-07T10:12:07.786459294Z","level":"WARN","msg":"window write failed; retrying","service":"workers","error":"window: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":3,"frames":9}
+{"time":"2026-12-07T10:12:08.305719081Z","level":"WARN","msg":"window write failed; retrying","service":"workers","error":"window: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":4,"frames":9}
+{"time":"2026-12-07T10:12:09.248670272Z","level":"WARN","msg":"window write failed; retrying","service":"workers","error":"window: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":5,"frames":9}
+{"time":"2026-12-07T10:12:09.562677442Z","level":"WARN","msg":"redis: sentinel: new master=\"pulsesync\" addr=\"redis-replica.pulsesync.internal:6380\"","service":"workers"}
+{"time":"2026-12-07T10:12:11.418828518Z","level":"WARN","msg":"the Redis primary changed during the batch; writing it again","service":"workers","attempt":1,"frames":9}
+{"time":"2026-12-07T10:12:12.022187209Z","level":"WARN","msg":"the Redis replica didn't confirm the batch's writes in time; committing without waiting for it for a while","service":"workers","timeout":500000000,"for":10000000000,"frames":9}
+{"time":"2026-12-07T10:12:39.852133263Z","level":"WARN","msg":"commit offsets failed","service":"workers","error":"UNKNOWN_MEMBER_ID: The coordinator is not aware of this member."}
+{"time":"2026-12-07T10:12:39.852295972Z","level":"WARN","msg":"fetch failed","service":"workers","topic":"","partition":0,"error":"unable to join group session: UNKNOWN_MEMBER_ID: The coordinator is not aware of this member."}
+(15 "redis: redis:" warnings between the stop and the failover)
+
+## workers-2: Redis errors, the second pass after the failover, and the lost group membership
+{"time":"2026-12-07T10:12:02.972629161Z","level":"WARN","msg":"redis: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","service":"workers"}
+{"time":"2026-12-07T10:12:03.80355621Z","level":"WARN","msg":"alert mark sent failed; retrying","service":"workers","error":"alert condition: context deadline exceeded","attempt":1,"frames":6}
+{"time":"2026-12-07T10:12:04.863036672Z","level":"WARN","msg":"alert mark sent failed; retrying","service":"workers","error":"alert condition: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":2,"frames":6}
+{"time":"2026-12-07T10:12:05.181008667Z","level":"WARN","msg":"alert mark sent failed; retrying","service":"workers","error":"alert condition: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":3,"frames":6}
+{"time":"2026-12-07T10:12:05.662120072Z","level":"WARN","msg":"alert mark sent failed; retrying","service":"workers","error":"alert condition: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":4,"frames":6}
+{"time":"2026-12-07T10:12:06.594138667Z","level":"WARN","msg":"alert mark sent failed; retrying","service":"workers","error":"alert condition: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":5,"frames":6}
+{"time":"2026-12-07T10:12:08.344173777Z","level":"WARN","msg":"alert mark sent failed; retrying","service":"workers","error":"alert condition: dial tcp: lookup redis.pulsesync.internal on 127.0.0.11:53: no such host","attempt":6,"frames":6}
+{"time":"2026-12-07T10:12:09.577242086Z","level":"WARN","msg":"redis: sentinel: new master=\"pulsesync\" addr=\"redis-replica.pulsesync.internal:6380\"","service":"workers"}
+{"time":"2026-12-07T10:12:12.057123539Z","level":"WARN","msg":"the Redis primary changed during the batch; writing it again","service":"workers","attempt":1,"frames":6}
+{"time":"2026-12-07T10:12:12.597436418Z","level":"WARN","msg":"the Redis replica didn't confirm the batch's writes in time; committing without waiting for it for a while","service":"workers","timeout":500000000,"for":10000000000,"frames":6}
+{"time":"2026-12-07T10:12:39.852646076Z","level":"WARN","msg":"commit offsets failed","service":"workers","error":"UNKNOWN_MEMBER_ID: The coordinator is not aware of this member."}
+{"time":"2026-12-07T10:12:39.852777007Z","level":"WARN","msg":"fetch failed","service":"workers","topic":"","partition":0,"error":"unable to join group session: UNKNOWN_MEMBER_ID: The coordinator is not aware of this member."}
+(9 "redis: redis:" warnings between the stop and the failover)
