@@ -1,0 +1,2 @@
+{"label": "before", "at": 1796700064, "phone_minus_host_ms": 213.426, "phone_error_ms": 5.809, "host_minus_ntp_ms": 104.369, "host_error_ms": 11.829}
+{"label": "after", "at": 1796700635, "phone_minus_host_ms": 236.533, "phone_error_ms": 7.86, "host_minus_ntp_ms": 112.976, "host_error_ms": 11.882}

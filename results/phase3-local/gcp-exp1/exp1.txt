@@ -1,0 +1,11 @@
+gcp-exp1: Experiment 1, 1000 burst alerts for 1000 critical frames; 1000 with a receipt, 0 without, 0 not in receipts.csv
+  clock: received_at corrected by -333.7 ms (the phone's offset from true time); what's left of the error is within ±35.6 ms
+  sent → ingested (Kong, ingest)                       n= 1000  p50=     3.5  p95=     5.8  p99=    12.1  max=    43.2 ms
+  ingested → consumed (Kafka → workers)                n= 1000  p50=    21.2  p95=    58.7  p99=    94.8  max=   182.2 ms
+  consumed → detected (rules)                          n= 1000  p50=     3.9  p95=    14.8  p99=    20.2  max=    24.4 ms
+  detected → dispatched (alerts topic → alert service) n= 1000  p50=    10.4  p95=    43.0  p99=    94.8  max=   131.4 ms
+  dispatched → received (FCM → phone)                  n= 1000  p50=   115.9  p95=   145.3  p99=   368.4  max=  1179.3 ms
+  END TO END sent -> received on the phone             n= 1000  p50=   160.8  p95=   250.7  p99=   424.9  max=  1245.1 ms
+    foreground: end to end                             n= 1000  p50=   160.8  p95=   250.7  p99=   424.9  max=  1245.1 ms
+    foreground: dispatched -> received (FCM)           n= 1000  p50=   115.9  p95=   145.3  p99=   368.4  max=  1179.3 ms
+  target: p99 425 ms against 800 ms: met; FCM (dispatched -> received) is 71% of the mean end to end

@@ -191,7 +191,36 @@ Experiment 1 measures the time from a critical frame being sent to its push arri
 - it isn't a phone, so there's no power saving to delay a push;
 - it has no mobile network: the push arrives over the host's connection.
 
-**Not yet run.** The tooling is ready; the run and its results are #26's remaining work.
+**Results (`gcp-exp1`, 2026-12-08): the target is met.**
+
+| Hop | p50 | p95 | p99 | max |
+|---|---:|---:|---:|---:|
+| Sent → ingested (Kong, ingest) | 3.5 ms | 5.8 ms | 12.1 ms | 43.2 ms |
+| Ingested → consumed (Kafka → workers) | 21.2 ms | 58.7 ms | 94.8 ms | 182.2 ms |
+| Consumed → detected (rules) | 3.9 ms | 14.8 ms | 20.2 ms | 24.4 ms |
+| Detected → dispatched (alerts topic → alert service) | 10.4 ms | 43.0 ms | 94.8 ms | 131.4 ms |
+| **Dispatched → received (FCM → the app)** | **115.9 ms** | **145.3 ms** | **368.4 ms** | **1,179.3 ms** |
+| **Sent → received on the phone** | **160.8 ms** | **250.7 ms** | **424.9 ms** | **1,245.1 ms** |
+
+- **Against the target:** p99 425 ms, against 800 ms. Every one of the 1,000 critical frames raised its alert, and the app received and reported every push: 1,000 of 1,000 receipts, all foreground deliveries.
+- **FCM is most of it:** 71% of the mean end to end. The backend's own hops, from sent to dispatched, took 42 ms at p50, 160 ms at p99 and 235 ms at most. The tail is FCM's: 2 pushes took over 1 s, the slowest 1.2 s (`exp1-latency.svg`).
+- **The clocks:**
+  - Before the run, the emulator was 213 ms ahead of its host, and the host 104 ms ahead of time.google.com. After it, 237 ms and 113 ms.
+  - `received_at` is corrected by their mean, −334 ms. What's left is within ±36 ms: half the before–after spread plus the larger measurement's error (`clock.jsonl`).
+  - Uncorrected, the end-to-end p50 would read about 0.5 s.
+- **The run:** 1,000 devices in one simulator, 1,000 frames/s (all accepted in the steady part), and the burst of 1,000 critical frames, one every 0.5 s, from 30 s in. The app ran on the Android emulator, on the same Windows machine (WSL2), signed in as a test staff account (a viewer) that followed the four `eval` wards.
+  - The API refused no receipts: `api_receipts_capped` has no series, so it was never counted.
+  - 105 receipts from a short smoke test earlier in the hour counted towards the account's cap too.
+- **Limits:** an emulator, not a phone, on the host's home connection. There was no power saving, and no mobile network. A phone that has been idle in a pocket could take longer to wake for a push.
+- **Files:** `gcp-exp1/`:
+  - `exp1.txt`: `exp1.py`'s summary;
+  - `exp1.csv`: each burst alert's times and hops;
+  - `exp1-latency.svg` and `exp1-hops.svg`;
+  - `clock.jsonl`;
+  - `summary.txt`: `analyze.py`'s report;
+  - as for the other runs, `prom.jsonl`, `window`, `burst.json` and `sim-stopped.txt`.
+
+  `receipts.csv` is kept out of git. The frame logs stay on the sim VM.
 
 **Setup.**
 1. **The emulator,** on the machine with Android Studio (on Windows, not under WSL2): a device with a Google Play system image, signed in to a Google account so FCM works.
