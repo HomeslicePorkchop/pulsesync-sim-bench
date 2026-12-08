@@ -67,11 +67,12 @@ for l in open(f"{d}/prom.jsonl"):
     res = m["r"]["data"]["result"] if "r" in m else m["rate"]["data"]["result"]
     v = float(res[0]["value"][1]) if res else float('nan')
     if "q" in m: print(f"  prom {m['metric']:36s} q{m['q']:<5} {v*1000:9.2f} ms")
-    else: print(f"  prom {m['metric']:36s} {v:9.2f}" + (" (count)" if m['metric']=='kong_429' else " /s"))
+    else: print(f"  prom {m['metric']:36s} {v:9.2f}" + (" (count)" if m['metric'] in ('kong_429', 'api_receipts_capped') else " /s"))
 # Latency figures cover only the burst's alerts: those whose triggering frame
 # (the alert's sent_ns, its frame's sent_at) is one of the burst's critical
 # frames for that patient, one alert per frame. Other alerts, such as a
 # disconnect alert when the simulator stops, are only counted, by kind.
+# exp1.py chooses the same alerts for Experiment 1; keep the two in step.
 crit_frames = [f for f in frames if f.get("critical")]
 crit = {(f["patient_id"], f["sent_at_ns"]) for f in crit_frames}
 crit_ok = sum(f["status"] == 202 for f in crit_frames)
