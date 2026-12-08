@@ -171,6 +171,18 @@ A first one-VM run at 3,000 was invalid and isn't reported: `docker compose stop
 - **Some frames that timed out at the client were stored anyway:** up to 336 in a run, at 4,000 and 5,000 frames/s. Ingest wrote them to Kafka, but its reply came after the simulator's 5 s timeout. If a device resent such a frame, with the same `seq` and `sent_at`, persist would ignore the copy (`ON CONFLICT DO NOTHING`), so it would still be stored once.
 - **Every stored row matched a frame,** so no row was stored twice or from outside the run.
 
+**Against Experiment 2's targets (#3):**
+
+| Target | Result |
+| --- | --- |
+| Zero dropped messages | **Met.** No accepted frame was lost in any GCP run, up to 5,000 frames/s (above). |
+| Under 0.01% errors | **Met locally, not on GCP.** The local runs had no errors up to 5,000 frames/s (`n5000x2`). The GCP runs had 0.02–2.7% (#20 and #22's tables), 0.06% with both app VMs at 3,000 frames/s. |
+
+- **Every GCP error was a client timeout** (no reply within 5 s), not a refusal: the runs had no 4xx or 5xx replies. Some of those frames arrived anyway: up to 336 per run were stored.
+- **Below the knee, most timeouts came in the first 20 s of runs without a ramp-up,** while 1,000 devices per simulator connected at once (runs of up to 1,000 devices per simulator don't ramp up). That covers 99% of the timeouts at 1,000 frames/s (1.3%) and at 2,000 (0.3%), and 95% in the one-VM run at 2,000 (1.6%). With a ramp-up, at 3,000 frames/s, the rate was 0.02–0.2%. As the load rises, so does the simulators' round trip (#18).
+- **Past the knee** (4,000 and 5,000 frames/s: 1.8% and 2.7%), the data VM's CPU is the limit as well (pulsesync-backend#195).
+- **At 10,000 devices,** the target's load, there's no result: the deployment's limit is 3,250–3,550 frames/s, and the CPU quota leaves no room for a bigger data VM.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
