@@ -1,0 +1,5 @@
+{
+ "target": "pulsesync-workers-1 on pulsesync-app-2 (pid 757043)",
+ "killed_ns": 1796697042304860712,
+ "signal": "SIGKILL"
+}

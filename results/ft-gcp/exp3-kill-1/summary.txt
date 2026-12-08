@@ -1,0 +1,61 @@
+exp3-kill-1: Experiment 3, 431708 frames, 4212 alerts on the alerts topic; pulsesync-workers-1 on pulsesync-app-2 (pid 757043) killed (SIGKILL)
+  burst: 1200 critical frames, 1200 accepted, 1200 raised their alert; lost 0
+  alerts published more than once: 0 (0 repeats)
+  probes: every partition had a probe consumed within 3.44 s of the kill, backlog included; 12 of 12 partitions had one consumed after the kill, and a partition's probes were up to 4.04 s apart
+    per partition, s after the kill: p0 0.64, p1 0.12, p2 0.29, p3 0.12, p4 0.07, p5 0.07, p6 2.79, p7 3.11, p8 2.45, p9 3.44, p10 3.11, p11 2.45
+    partitions seen stopped (their first probe after the kill had waited over 0.5 s in Kafka): [6, 7, 8, 9, 10, 11]
+  rebalance (the group coordinator's log): the killed member dropped 2.01 s after the kill, the group logged stable again 2.37 s after it
+  recovery (target 3 s): no earlier than 2.37 s (the group stable again); a stopped partition consumed again at 2.45 s; every partition by 3.44 s at the latest, backlog and probe spacing included
+  alerts for frames sent from 5 s before to 15 s after the kill, sent -> consumed: n=387 min 0.03 p50 1.42 p99 2.88 max 3.32 s
+  detection, before the kill (20 devices, silenced -15.11 s from the kill): last accepted frame -> detected n=20 min 7.10 p50 7.38 p99 7.94 max 7.94 s; silence request -> detected n=20 min 6.12 p50 7.13 p99 7.13 max 7.13 s; not detected 0 (target 10 s: met)
+  detection, after the kill (20 devices, silenced +3.96 s from the kill): last accepted frame -> detected n=20 min 10.29 p50 11.02 p99 11.47 max 11.48 s; silence request -> detected n=20 min 10.24 p50 10.24 p99 11.24 max 11.24 s; not detected 0 (target 10 s: not met)
+  false disconnects (alerts for devices the backend had heard from more recently): 0
+  disconnects for devices whose requests had timed out, then sent again: 12
+exp3-kill-1: frames sent 431708, status {202: 431480, None: 228}
+  steady-state accepted rate: 2970.1 frames/s over 110 s
+  client RTT sim->Kong->ingest (202)     n=326675  p50=   14.20  p95=   45.88  p99=   68.00  max=  402.08 ms
+  stored rows: 431480; accepted and stored 431480; accepted but not stored (dropped) 0 (0.0000%); unanswered or failed but stored 0; unanswered or failed and not stored 228
+  prom ingest_produce_duration_seconds      q0.5        7.85 ms
+  prom workers_consume_delay_seconds        q0.5     1542.70 ms
+  prom workers_detect_delay_seconds         q0.5      120.62 ms
+  prom workers_batch_duration_seconds       q0.5       49.93 ms
+  prom persist_batch_duration_seconds       q0.5        8.53 ms
+  prom api_live_delay_seconds               q0.5        8.51 ms
+  prom ingest_produce_duration_seconds      q0.95      43.96 ms
+  prom workers_consume_delay_seconds        q0.95    4564.26 ms
+  prom workers_detect_delay_seconds         q0.95     198.32 ms
+  prom workers_batch_duration_seconds       q0.95     395.89 ms
+  prom persist_batch_duration_seconds       q0.95      19.05 ms
+  prom api_live_delay_seconds               q0.95      43.77 ms
+  prom ingest_produce_duration_seconds      q0.99      73.77 ms
+  prom workers_consume_delay_seconds        q0.99    4912.85 ms
+  prom workers_detect_delay_seconds         q0.99     425.53 ms
+  prom workers_batch_duration_seconds       q0.99     480.31 ms
+  prom persist_batch_duration_seconds       q0.99      37.98 ms
+  prom api_live_delay_seconds               q0.99      77.46 ms
+  prom ingest_frames_accepted_total           2970.25 /s
+  prom persist_rows_inserted_total            2960.93 /s
+  prom workers_frames_windowed_total          2916.70 /s
+  prom workers_alerts_total                     11.76 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  prom api_receipts_capped                        nan (count)
+  alerts via kafka: 4212; from the burst: 1200 of 1200 critical frames (1200 accepted); others: 3012
+    other device_connection warning: 3012
+  sent -> ingested                       n=  1200  p50=    3.24  p95=    7.50  p99=   16.05  max=   45.01 ms
+  ingested -> consumed (Kafka->workers)  n=  1200  p50= 1504.69  p95= 2739.92  p99= 3055.05  max= 3485.49 ms
+  consumed -> detected (rules)           n=  1200  p50=  138.06  p95=  186.76  p99=  223.41  max=  228.57 ms
+  detected -> on alerts topic (watcher)  n=  1200  p50=  174.08  p95=  201.63  p99=  213.51  max=  220.17 ms
+  END TO END sent -> alerts topic        n=  1200  p50= 1846.11  p95= 3087.09  p99= 3373.51  max= 3803.60 ms
+  container CPU% (mean/max), mem (last):
+    alerts-app-1:9105               1.5 /    2.6   37.8MiB
+    alerts-app-2:9105               1.6 /    3.0   33.3MiB
+    api-app-1:9104                 46.8 /   59.2   68.0MiB
+    api-app-2:9104                 51.4 /   63.4   50.1MiB
+    ingest-app-1:9101              46.9 /   58.8   36.9MiB
+    ingest-app-2:9101              52.1 /   63.1   28.8MiB
+    persist-app-1:9102             20.2 /   23.9   31.7MiB
+    persist-app-2:9102             20.8 /   25.5   26.2MiB
+    workers-app-1:9103             45.1 /   64.6   51.7MiB
+    workers-app-2:9103             31.0 /   44.5   0.0MiB

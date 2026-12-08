@@ -1,0 +1,55 @@
+exp3-none-1: Experiment 3, 431880 frames, 4200 alerts on the alerts topic; nothing killed (baseline)
+  burst: 1200 critical frames, 1200 accepted, 1200 raised their alert; lost 0
+  alerts published more than once: 0 (0 repeats)
+  detection, before the kill (20 devices): last accepted frame -> detected n=20 min 7.09 p50 7.43 p99 7.86 max 7.89 s; silence request -> detected n=20 min 6.67 p50 6.67 p99 7.65 max 7.65 s; not detected 0 (target 10 s: met)
+  detection, after the kill (20 devices): last accepted frame -> detected n=20 min 7.15 p50 7.38 p99 7.94 max 7.95 s; silence request -> detected n=20 min 6.62 p50 6.71 p99 7.62 max 7.62 s; not detected 0 (target 10 s: met)
+  false disconnects (alerts for devices the backend had heard from more recently): 0
+  disconnects for devices whose requests had timed out, then sent again: 0
+exp3-none-1: frames sent 431880, status {202: 431712, None: 168}
+  steady-state accepted rate: 2967.0 frames/s over 110 s
+  client RTT sim->Kong->ingest (202)     n=326374  p50=   14.72  p95=   47.66  p99=   70.36  max=  318.24 ms
+  stored rows: 431712; accepted and stored 431712; accepted but not stored (dropped) 0 (0.0000%); unanswered or failed but stored 0; unanswered or failed and not stored 168
+  prom ingest_produce_duration_seconds      q0.5        8.04 ms
+  prom workers_consume_delay_seconds        q0.5      105.11 ms
+  prom workers_detect_delay_seconds         q0.5       33.73 ms
+  prom workers_batch_duration_seconds       q0.5       55.47 ms
+  prom persist_batch_duration_seconds       q0.5        8.54 ms
+  prom api_live_delay_seconds               q0.5        8.66 ms
+  prom ingest_produce_duration_seconds      q0.95      44.69 ms
+  prom workers_consume_delay_seconds        q0.95     352.05 ms
+  prom workers_detect_delay_seconds         q0.95      90.96 ms
+  prom workers_batch_duration_seconds       q0.95     154.54 ms
+  prom persist_batch_duration_seconds       q0.95      18.94 ms
+  prom api_live_delay_seconds               q0.95      44.62 ms
+  prom ingest_produce_duration_seconds      q0.99      78.47 ms
+  prom workers_consume_delay_seconds        q0.99     470.41 ms
+  prom workers_detect_delay_seconds         q0.99     145.64 ms
+  prom workers_batch_duration_seconds       q0.99     194.12 ms
+  prom persist_batch_duration_seconds       q0.99      35.84 ms
+  prom api_live_delay_seconds               q0.99      81.53 ms
+  prom ingest_frames_accepted_total           2956.41 /s
+  prom persist_rows_inserted_total            2967.11 /s
+  prom workers_frames_windowed_total          2965.02 /s
+  prom workers_alerts_total                     11.49 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  prom api_receipts_capped                        nan (count)
+  alerts via kafka: 4200; from the burst: 1200 of 1200 critical frames (1200 accepted); others: 3000
+    other device_connection warning: 3000
+  sent -> ingested                       n=  1200  p50=    3.28  p95=    6.30  p99=   10.77  max=   18.02 ms
+  ingested -> consumed (Kafka->workers)  n=  1200  p50=  104.40  p95=  276.03  p99=  376.15  max=  450.76 ms
+  consumed -> detected (rules)           n=  1200  p50=   29.86  p95=   79.92  p99=  104.51  max=  119.98 ms
+  detected -> on alerts topic (watcher)  n=  1200  p50=   34.44  p95=   78.80  p99=  102.12  max=  182.42 ms
+  END TO END sent -> alerts topic        n=  1200  p50=  178.05  p95=  416.84  p99=  542.41  max=  634.35 ms
+  container CPU% (mean/max), mem (last):
+    alerts-app-1:9105               1.6 /    3.3   33.0MiB
+    alerts-app-2:9105               1.7 /    3.1   32.0MiB
+    api-app-1:9104                 46.9 /   60.1   55.7MiB
+    api-app-2:9104                 50.0 /   62.0   42.2MiB
+    ingest-app-1:9101              47.1 /   59.8   42.7MiB
+    ingest-app-2:9101              49.7 /   61.7   35.2MiB
+    persist-app-1:9102             19.8 /   24.4   31.2MiB
+    persist-app-2:9102             20.5 /   25.4   25.8MiB
+    workers-app-1:9103             36.9 /   45.2   47.9MiB
+    workers-app-2:9103             37.6 /   45.0   34.1MiB
