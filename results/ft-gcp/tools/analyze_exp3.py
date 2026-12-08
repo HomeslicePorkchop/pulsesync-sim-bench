@@ -217,8 +217,8 @@ def main():
               + f"; every partition by {worst:.2f} s at the latest, backlog and probe spacing included")
         # Requests that failed around the kill: with a whole app VM gone, those
         # the load balancer still sent there until its health check noticed.
-        failed = sorted((f["sent_at_ns"], f["status"]) for f in frames
-                        if f["status"] != 202 and k_ns - 1e9 <= f["sent_at_ns"] <= k_ns + 60e9), key=lambda x: x[0]
+        failed = sorted(((f["sent_at_ns"], f["status"]) for f in frames
+                         if f["status"] != 202 and k_ns - 1e9 <= f["sent_at_ns"] <= k_ns + 60e9), key=lambda x: x[0])
         if failed:
             codes = collections.Counter(str(c) for _, c in failed)
             print(f"  requests failed from 1 s before to 60 s after the kill: {len(failed)} "
