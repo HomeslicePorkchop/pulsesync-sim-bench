@@ -1,9 +1,13 @@
 #!/bin/bash
-# exp3.sh TAG kill|none: one run of Experiment 3 (#4) on the GCP deployment,
+# exp3.sh TAG kill|vmstop|none: one run of Experiment 3 (#4) on the GCP deployment,
 # from your machine (not the sim VM, which can't reach the app VMs): peak load
 # from the sim VM, a burst of critical frames as probes, devices silenced,
 # and, with kill, app-2's workers killed with SIGKILL mid-burst (half the
-# workers: the deployment runs one copy per app VM). See ../README.md.
+# workers: the deployment runs one copy per app VM). With vmstop, app-2 is
+# powered off instead, at once, from inside (the kernel's sysrq "o": no
+# shutdown, a fail-stop of a whole back-end server, pulsesync-backend#164):
+# its Kong and every service copy go together, and the load balancer has to
+# find out by its health check. See ../README.md.
 #
 # Timeline, aimed for from the burst's start (60 s into the run, after
 # run.sh's 30 s ramp-up and 30 s steady state); each step is an IAP SSH call
@@ -27,8 +31,8 @@
 # made there.
 set -euo pipefail
 TAG=${1:?usage: exp3.sh TAG kill|none}
-MODE=${2:?usage: exp3.sh TAG kill|none}
-case $MODE in kill | none) ;; *) echo "exp3.sh: the mode must be kill or none" >&2; exit 2 ;; esac
+MODE=${2:?usage: exp3.sh TAG kill|vmstop|none}
+case $MODE in kill | vmstop | none) ;; *) echo "exp3.sh: the mode must be kill, vmstop or none" >&2; exit 2 ;; esac
 [[ $TAG =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || { echo "exp3.sh: TAG must be lower-case letters, digits and -" >&2; exit 2; }
 N=${N:-3000}
 BURST=${BURST:-1200}
@@ -66,6 +70,10 @@ x=$(ssh_ pulsesync-sim "ls -A $REMOTE/$TAG 2>/dev/null; echo ok" || true)
 # app-2's workers' restart policy, put back after the kill.
 POLICY=$(ssh_ pulsesync-app-2 "sudo docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' $WORKERS")
 [[ $POLICY =~ ^[a-z-]+$ ]] || { echo "exp3.sh: can't read $WORKERS's restart policy on app-2" >&2; exit 1; }
+# The load balancer must see both app VMs healthy before a run.
+lbh=$(gcloud compute backend-services get-health pulsesync-kong --global --project "${GCP_PROJECT:-pulsesync-48c25}" \
+  --format 'value(status.healthStatus[].healthState)' 2>/dev/null | tr ';' '\n' | grep -c '^HEALTHY$' || true)
+[ "$lbh" = 2 ] || { echo "exp3.sh: the load balancer sees $lbh of 2 app VMs healthy" >&2; exit 1; }
 mkdir -p "$OUT"
 SSH_LOG=$OUT/ssh.log
 log=$OUT/run.log
@@ -75,6 +83,7 @@ RUN=$!
 # The restore runs whatever happens, so app-2's workers aren't left down; it
 # fails loudly if they don't come back healthy.
 restore() {
+  [ "$MODE" = vmstop ] && { restore_vm; return; }
   [ "$MODE" = kill ] || return 0
   for _ in 1 2 3; do
     ssh_ pulsesync-app-2 "sudo docker update --restart=$POLICY $WORKERS >/dev/null && sudo docker start $WORKERS >/dev/null" && break
@@ -85,6 +94,24 @@ restore() {
     sleep 3
   done
   echo "exp3.sh: app-2's $WORKERS is NOT healthy again; restore it by hand: sudo docker update --restart=$POLICY $WORKERS && sudo docker start $WORKERS" >&2
+  return 1
+}
+# app-2 powered off: start it, bring its stack up (its services restart only
+# on failure, so not after a power-off), and wait until Kong and the workers
+# are healthy and the load balancer sees both backends healthy.
+restore_vm() {
+  gcloud compute instances start pulsesync-app-2 "${G[@]:0:4}" --quiet 2>>"$SSH_LOG" || true
+  for _ in $(seq 1 40); do ssh_ pulsesync-app-2 true && break; sleep 5; done
+  ssh_ pulsesync-app-2 "cd /opt/pulsesync && sudo docker compose -p pulsesync -f infra/compose.app.yml -f infra/compose.app-vm.yml --profile app up -d >/dev/null 2>&1" || true
+  for _ in $(seq 1 60); do
+    if [ "$(ssh_ pulsesync-app-2 "sudo docker inspect -f '{{.State.Health.Status}}' $WORKERS")" = healthy ] &&
+      [ "$(gcloud compute backend-services get-health pulsesync-kong --global --project "${GCP_PROJECT:-pulsesync-48c25}" \
+        --format 'value(status.healthStatus[].healthState)' 2>>"$SSH_LOG" | tr ';' '\n' | grep -c '^HEALTHY$')" = 2 ]; then
+      return 0
+    fi
+    sleep 5
+  done
+  echo "exp3.sh: app-2 is NOT back: check it (gcloud compute instances start pulsesync-app-2, then its compose up)" >&2
   return 1
 }
 clear_heartbeats() {
@@ -134,6 +161,16 @@ if [ "$MODE" = kill ]; then
   killed=${r% *}
   target="$WORKERS on pulsesync-app-2 (pid ${r#* })"
   echo "== killed $target at $killed"
+elif [ "$MODE" = vmstop ]; then
+  # The power-off comes 1 s after the time is taken, in the background, so
+  # the time gets back before the VM is gone. sleep's 1 s is good to a few
+  # ms, so the power-off is at about t + 1 s.
+  r=$(ssh_ pulsesync-app-2 "t=\$(date +%s%N); sudo nohup sh -c 'sleep 1; echo o > /proc/sysrq-trigger' >/dev/null 2>&1 & echo \$t" || true)
+  [[ $r =~ ^[0-9]+$ ]] || { echo "exp3.sh: the power-off failed (got \"$r\")" >&2; exit 1; }
+  killed=$((r + 1000000000))
+  target="pulsesync-app-2 (powered off: Kong and every service copy)"
+  sleep 2
+  echo "== powered off $target at $killed"
 fi
 sleep 1
 sb=$(silence "$B_LO" "$B_HI")
@@ -148,7 +185,8 @@ json.dump({"burst_s": int(burst),
                       {"label": "after the kill", "silenced_ns": int(sb), "devices": devs(blo, bhi)}]},
           open(f"{out}/silence.json", "w"), indent=1)
 if killed:
-    json.dump({"target": target, "killed_ns": int(killed), "signal": "SIGKILL", "burst_s": int(burst)},
+    json.dump({"target": target, "killed_ns": int(killed),
+               "signal": "power-off" if target.startswith("pulsesync-app-2 (") else "SIGKILL", "burst_s": int(burst)},
               open(f"{out}/kill.json", "w"), indent=1)
 EOF
 
@@ -158,7 +196,10 @@ trap - EXIT
 # A failed restore is reported at the end, after the heartbeats are cleared
 # and the run's data saved.
 rc=0
-if [ "$MODE" = kill ]; then
+if [ "$MODE" = vmstop ]; then
+  restore || rc=1
+  echo "== app-2 restored: workers $(ssh_ pulsesync-app-2 "sudo docker inspect -f '{{.State.Health.Status}}' $WORKERS")"
+elif [ "$MODE" = kill ]; then
   restore || rc=1
   echo "== app-2's workers restored: $(ssh_ pulsesync-app-2 "sudo docker inspect -f '{{.State.Health.Status}} restart={{.HostConfig.RestartPolicy.Name}}' $WORKERS")"
 fi
@@ -173,7 +214,7 @@ read -r s e _ < <(ssh_ pulsesync-sim "cat $REMOTE/$TAG/window")
 # The workers group's rebalances during the run, from whichever broker
 # coordinates the group: when it dropped the killed member, and when the
 # group was stable again.
-ssh_ pulsesync-data "for c in \$(sudo docker ps --format '{{.Names}}' | grep -E 'kafka-[0-9]+-[0-9]+\$'); do sudo docker logs --since $s --until $((e + 60)) \$c 2>&1 | grep -E '(Preparing to rebalance|Stabilized) group workers '; done" >"$OUT/rebalance.txt" || true
+ssh_ pulsesync-data "for c in \$(sudo docker ps --format '{{.Names}}' | grep -E 'kafka-[0-9]+-[0-9]+\$'); do sudo docker logs --since $s --until $((e + 60)) \$c 2>&1 | grep -E '(Preparing to rebalance|Stabilized) group (workers|persist|alerts) '; done" >"$OUT/rebalance.txt" || true
 gcloud compute scp "${G[@]}" "$REPO/results/phase3-local/tools/export-stored.sh" pulsesync-data: 2>>"$SSH_LOG"
 ssh_ pulsesync-data "sudo BACKEND=/opt/pulsesync sh export-stored.sh $s $e" | gzip >"$OUT/stored.csv.gz"
 
