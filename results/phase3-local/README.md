@@ -130,6 +130,30 @@ Reaching 5,000 frames/s needs either a bigger data VM (the project's CPU quota i
 - **The limit varies between runs.** The single runs above windowed 3,860–3,990 frames/s before falling behind; this sweep's last run, after four others, windowed less.
 - **The simulators sent less than the target at 4,000 and 5,000.** Each simulated device waits for a reply before its next frame, so slower replies and timeouts lower its rate (#18). Latency stays flat in the tens to low hundreds of milliseconds until the knee, then jumps by two orders of magnitude.
 
+**One app VM against two (#22, 2026-12-07):** the same load with both app VMs (e2-standard-8), and with app-2's app services stopped (`docker compose --profile app stop`) so the load balancer and the Kafka consumer groups used only app-1. Main after pulsesync-backend#196, `PROCS=2`, one run each, heartbeats cleared after each, app-2 restarted afterwards. Each app VM's CPU is the mean of `docker stats` samples taken through the run (100% is one vCPU, of 800%). Latencies are for the 100 critical burst frames.
+
+| Run | App VMs | Target (frames/s) | Accepted (frames/s) | Windowed by the workers (frames/s) | Kafka → workers p50 / p99 | Sent → alert published p50 / p99 | Client errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gcp-scale-2vm-3000` | 2 | 3,000 | 2,977 | 2,986 | 113 / 505 ms | 186 / 697 ms | 282 (0.06%) |
+| `gcp-scale-1vm-3000b` | 1 | 3,000 | 3,000 | 2,975 | 685 / 1,924 ms | 1,003 / 2,319 ms | 66 (0.02%) |
+| `gcp-scale-1vm-2000` | 1 | 2,000 | 1,962 | 1,965 | 29 / 179 ms | 49 / 283 ms | 3,946 (1.6%) |
+
+| Run | App VM | Total | Kong | ingest | api | workers | persist |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gcp-scale-2vm-3000` | app-1 | 365% | 178% | 59% | 56% | 45% | 24% |
+| `gcp-scale-2vm-3000` | app-2 | 431% | 220% | 68% | 63% | 47% | 25% |
+| `gcp-scale-1vm-3000b` | app-1 | 543% | 307% | 83% | 53% | 70% | 27% |
+| `gcp-scale-1vm-2000` | app-1 | 435% | 229% | 64% | 42% | 65% | 31% |
+
+The totals include the smaller containers (alerts, Kong's Redis, the exporters).
+
+- **Two app VMs split the load about evenly:** 46% and 54% of the app tier's CPU, with each VM's Kong, ingest and workers doing about half the work.
+- **One app VM passes 3,000 frames/s through, but too slowly.** Ingest accepts every frame and the workers window them all, but Kafka → workers rises to 1.9 s at p99, and a critical frame's alert takes 2.3 s at p99, against 0.7 s with two VMs. Its one workers copy reads all 12 partitions, and its Kong uses about 3 vCPUs.
+- **One app VM keeps up at 2,000 frames/s,** with alerts within 0.3 s at p99. Its client errors were timeouts while 1,000 devices per simulator connected at once, with no ramp-up, as in the sweep's 1,000 frames/s run.
+- **So the second app VM raises the capacity** at which alerts stay under 1 s at p99, from between 2,000 and 3,000 frames/s to about 3,250 frames/s, the sweep's knee, where the shared data VM limits it. A third app VM wouldn't help until the data VM does, and the CPU quota doesn't allow one.
+
+A first one-VM run at 3,000 was invalid and isn't reported: `docker compose stop` without `--profile app` left app-2's app services running.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
