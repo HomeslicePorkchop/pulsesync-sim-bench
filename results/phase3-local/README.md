@@ -154,6 +154,23 @@ The totals include the smaller containers (alerts, Kong's Redis, the exporters).
 
 A first one-VM run at 3,000 was invalid and isn't reported: `docker compose stop` without `--profile app` left app-2's app services running.
 
+**Dropped frames (#24):** every frame each GCP run's simulators sent, matched by device, `seq` and `sent_at` with the rows persist stored in TimescaleDB (`tools/export-stored.sh`, then `analyze.py`). Over the whole run, ramp-up included.
+
+| Run | Accepted (202) | Stored | **Dropped** (accepted, not stored) | Timed out at the client, but stored |
+| --- | ---: | ---: | ---: | ---: |
+| `gcp-sweep-1000` | 119,737 | 119,737 | **0** | 0 |
+| `gcp-sweep-2000` | 254,607 | 254,607 | **0** | 0 |
+| `gcp-sweep-3000` | 430,115 | 430,115 | **0** | 14 |
+| `gcp-sweep-4000` | 450,583 | 450,583 | **0** | 246 |
+| `gcp-sweep-5000` | 492,312 | 492,312 | **0** | 336 |
+| `gcp-scale-2vm-3000` | 433,713 | 433,713 | **0** | 3 |
+| `gcp-scale-1vm-3000b` | 435,988 | 435,988 | **0** | 0 |
+| `gcp-scale-1vm-2000` | 235,215 | 235,215 | **0** | 0 |
+
+- **No accepted frame was lost,** about 2.85 million in all, including at 5,000 frames/s, where the workers fell behind: their backlog waits in Kafka, and persist stored every frame.
+- **Some frames that timed out at the client were stored anyway:** up to 336 in a run, at 4,000 and 5,000 frames/s. Ingest wrote them to Kafka, but its reply came after the simulator's 5 s timeout. If a device resent such a frame, with the same `seq` and `sent_at`, persist would ignore the copy (`ON CONFLICT DO NOTHING`), so it would still be stored once.
+- **Every stored row matched a frame,** so no row was stored twice or from outside the run.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
@@ -166,7 +183,8 @@ A first one-VM run at 3,000 was invalid and isn't reported: `docker compose stop
   - `sim-stopped.txt`: each simulator's final counts (frames sent and accepted, critical frames sent), one line per process, labelled with its log's name (`sim` in the first three runs; in the others, `sim-1` is the process that received the burst);
   - `sim-cpu.txt`: the simulators' CPU use, 60 s in (after the ramp-up, if any), as `ps` reports it: an average since the process started. Only `n5000x2` and `n1000ws` have it, since it was added after the first three runs.
 - The frame logs (35–180 MB per run) and the process logs are kept out of git, under `logs/phase3-local/<run>/`.
-- `tools/`: `run.sh` (one run), `analyze.py` (its summary), and `alertwatch` (the alert recorder, in Go, built against a checkout of pulsesync-backend next to this repo).
+- `<run>/stored.csv`, where a run has one: its stored rows, from `tools/export-stored.sh`, for the dropped-frame count. Kept out of git, like the frame logs.
+- `tools/`: `run.sh` (one run), `analyze.py` (its summary), `export-stored.sh` (a run's stored rows), `clear-heartbeats.sh` (the devices' heartbeat state, after a run) and `alertwatch` (the alert recorder, in Go, built against a checkout of pulsesync-backend next to this repo).
 
 ## Reproducing
 
@@ -204,6 +222,7 @@ To run again, move the existing run directories away first: `run.sh` won't overw
    - Then, from `results/phase3-local`, run `TAG=n1000ws tools/run.sh 1000 <token file>`.
 6. **From `results/phase3-local`,** summarize a run with `python3 tools/analyze.py <run>`, for example `python3 tools/analyze.py n100`. It finds the frame logs under `logs/phase3-local/<run>` itself. `run.sh` prints the command when it finishes.
    - **Which alerts it times:** only the burst's. An alert belongs to the burst when its triggering frame (its `sent_ns`) is one of the burst's critical frames for that patient, as marked in the frame log. Only instant rules' alerts are timed, one per critical frame: the earliest detected. Windowed rules' alerts aren't, even when they cite a critical frame. The summary says how many of the critical frames raised one, and how many ingest accepted. It warns on stderr when a critical frame raised several alerts or a windowed one, when no alert matches any critical frame (frame logs from another run, say), and when no alert was recorded at all.
+   - **Dropped frames:** with the run's stored rows in `<run>/stored.csv`, `analyze.py` also matches every frame sent with its row, and reports accepted and stored, accepted but not stored (dropped), timed out or refused but stored, and neither. Export them with `tools/export-stored.sh <start> <end>`, the run's `window` values, where the backend's TimescaleDB runs; its header has the commands for the GCP data VM. The rows are matched by device, `seq` and `sent_at`, and `seq` restarts each run, so export each run's own window. `analyze.py` warns when the file is empty, and stops when a line is cut off.
    - **Other alerts** are counted by kind, not timed: for example `other device_connection warning: 100`. The current backend raises that alert for each device a few seconds after the simulator stops and the device goes silent, and its triggering frame is the device's last one. Windowed rules also fire seconds after their frame. Timed, these alerts would swamp the burst's in the quantiles. Records from before #12 have no kind, and are counted as `unknown (not recorded)`.
 7. **Clear the devices' heartbeat state after each run.** A device that stops sending is reported disconnected, and its disconnect alert repeats for up to 24 h, so the next run would record them. From this repo's root, with the stack running: `results/phase3-local/tools/clear-heartbeats.sh` (`BACKEND` names the backend checkout if it isn't `../pulsesync-backend`). It deletes the `eval` and `evalb` devices' state in Redis, on whichever server is the primary.
 8. **Remove the test patients afterwards.** Their devices must be deleted explicitly, since deleting a patient only unassigns its devices. Some of the telemetry may already be compressed, so lift TimescaleDB's decompression limit for that transaction:

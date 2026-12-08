@@ -221,3 +221,6 @@ __marimo__/
 
 # Simulator frame logs
 logs/
+
+# Stored rows exported for a run (tools/export-stored.sh): raw data, like the frame logs
+stored.csv*

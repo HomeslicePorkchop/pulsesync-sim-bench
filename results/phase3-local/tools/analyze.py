@@ -26,6 +26,42 @@ codes = collections.Counter(f["status"] for f in frames)
 print(f"{d.split('/')[-1]}: frames sent {len(frames)}, status {dict(codes)}")
 print(f"  steady-state accepted rate: {len(ok)/span:.1f} frames/s over {span:.0f} s")
 row("client RTT sim->Kong->ingest (202)", [f["rtt_ms"] for f in ok])
+# Dropped frames (#24): with the run's stored rows in RESULTS_DIR/stored.csv
+# (tools/export-stored.sh), match every frame sent, over the whole run, with
+# its row by device, seq and sent_at. TimescaleDB keeps microseconds, and the
+# backend truncates a frame's nanoseconds to them.
+if os.path.exists(f"{d}/stored.csv"):
+    import csv
+    stored = set()
+    for i, r in enumerate(csv.reader(open(f"{d}/stored.csv", newline="")), 1):
+        if not r: continue
+        if len(r) != 3 or not r[1].isdigit() or not r[2].isdigit():
+            sys.exit(f"analyze.py: stored.csv line {i} isn't device_id,seq,sent_at microseconds: {r}; "
+                     "was the export cut off?")
+        stored.add((r[0], int(r[1]), int(r[2])))
+    # A frame repeated with the same key counts as accepted if any copy was.
+    sent = {}
+    for f in frames:
+        k = (f["device_id"], f["seq"], f["sent_at_ns"] // 1000)
+        sent[k] = sent.get(k, False) or f["status"] == 202
+    if len(sent) != len(frames):
+        print(f"analyze.py: {len(frames) - len(sent)} frames repeat another's device, seq and sent_at; "
+              "each is counted once", file=sys.stderr)
+    n = collections.Counter((acc, k in stored) for k, acc in sent.items())
+    accepted = n[True, True] + n[True, False]
+    print(f"  stored rows: {len(stored)}; accepted and stored {n[True, True]}; "
+          f"accepted but not stored (dropped) {n[True, False]} ({100 * n[True, False] / accepted if accepted else 0:.4f}%); "
+          f"unanswered or failed but stored {n[False, True]}; unanswered or failed and not stored {n[False, False]}")
+    if not stored and accepted:
+        print("analyze.py: stored.csv is empty, though frames were accepted; check that the export "
+              "succeeded and used this run's window", file=sys.stderr)
+    elif n[True, False]:
+        some = sorted((k for k, acc in sent.items() if acc and k not in stored), key=lambda k: k[2])
+        print(f"analyze.py: {n[True, False]} accepted frames weren't stored, the first and last sent: "
+              + ", ".join(f"{dev} seq {s}" for dev, s, _ in dict.fromkeys(some[:3] + some[-3:])), file=sys.stderr)
+    if extra := len(stored - sent.keys()):
+        print(f"analyze.py: {extra} stored rows match no frame in {raw}; "
+              "check that stored.csv covers only this run's window", file=sys.stderr)
 for l in open(f"{d}/prom.jsonl"):
     m = json.loads(l)
     res = m["r"]["data"]["result"] if "r" in m else m["rate"]["data"]["result"]

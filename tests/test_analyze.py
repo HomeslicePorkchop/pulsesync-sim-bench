@@ -21,7 +21,7 @@ def alert(aid, pid, sent, e2e_ms, **kind):
             "received_ns": sent + e2e_ms * MS, **kind}
 
 
-def run(tmp_path, frames, alerts, window="0 1"):
+def run(tmp_path, frames, alerts, window="0 1", stored=None):
     res, raw = tmp_path / "res", tmp_path / "raw"
     res.mkdir()
     raw.mkdir()
@@ -30,6 +30,8 @@ def run(tmp_path, frames, alerts, window="0 1"):
     (res / "window").write_text(window + "\n")
     (res / "prom.jsonl").write_text("")
     (res / "stats.jsonl").write_text("")
+    if stored is not None:
+        (res / "stored.csv").write_text("".join(f"{d},{s},{us}\n" for d, s, us in stored))
     out = subprocess.run([sys.executable, "-I", str(ANALYZE), str(res), str(raw)],
                          capture_output=True, text=True, check=True)
     return out.stdout, out.stderr
@@ -166,3 +168,59 @@ def test_an_old_window_has_no_ramp(tmp_path):
     frames = [frame("eval-pat-00001", t0 + i * 100 * MS) for i in range(600)]
     out, _ = run(tmp_path, frames, [], window="0 60")
     assert rate(out)[1] == 40
+
+
+def test_dropped_frames_are_counted(tmp_path):
+    # Frames sent at a nanosecond offset: the stored rows keep only the
+    # microsecond, truncated, as the backend does.
+    t0 = 8_000_000_000_123
+    frames = [frame("eval-pat-00001", t0 + i * 10_000 * MS, critical=i == 0) for i in range(5)]
+    for i, f in enumerate(frames):
+        f["seq"] = i + 1
+    frames[3]["status"] = None   # timed out, but stored anyway
+    frames[4]["status"] = 503    # refused, and not stored
+    row = lambda f: (f["device_id"], f["seq"], f["sent_at_ns"] // 1000)
+    # frames[1] was accepted but isn't stored; a row from another run matches nothing.
+    stored = [row(frames[0]), row(frames[2]), row(frames[3]), ("eval-dev-00001", 1, 1)]
+    out, err = run(tmp_path, frames, [], stored=stored)
+    assert ("stored rows: 4; accepted and stored 2; accepted but not stored (dropped) 1 (33.3333%); "
+            "unanswered or failed but stored 1; unanswered or failed and not stored 1") in out
+    assert "1 accepted frames weren't stored, the first and last sent: eval-dev-00001 seq 2" in err
+    assert "1 stored rows match no frame" in err
+
+
+def test_no_stored_csv_no_dropped_count(tmp_path):
+    t0 = 9_000_000_000_000
+    out, _ = run(tmp_path, [frame("eval-pat-00001", t0, critical=True)] + steady_frames(t0), [])
+    assert "stored rows" not in out
+
+
+def test_an_empty_export_is_flagged(tmp_path):
+    t0 = 9_100_000_000_000
+    out, err = run(tmp_path, [frame("eval-pat-00001", t0)] + steady_frames(t0), [], stored=[])
+    assert "accepted but not stored (dropped) 3 (100.0000%)" in out
+    assert "stored.csv is empty, though frames were accepted" in err
+
+
+def test_a_cut_off_export_stops_analyze(tmp_path):
+    t0 = 9_200_000_000_000
+    res, raw = tmp_path / "res", tmp_path / "raw"
+    for p in (res, raw):
+        p.mkdir()
+    (raw / "frames.jsonl").write_text("".join(json.dumps(f) + "\n" for f in [frame("eval-pat-00001", t0)] + steady_frames(t0)))
+    for name, text in (("alerts.jsonl", ""), ("window", "0 1\n"), ("prom.jsonl", ""), ("stats.jsonl", ""),
+                       ("stored.csv", "eval-dev-00009,1,25000000000\neval-dev-00009,1")):
+        (res / name).write_text(text)
+    out = subprocess.run([sys.executable, "-I", str(ANALYZE), str(res), str(raw)], capture_output=True, text=True)
+    assert out.returncode != 0
+    assert "stored.csv line 2 isn't device_id,seq,sent_at microseconds" in out.stderr
+
+
+def test_repeated_frames_are_reported(tmp_path):
+    t0 = 9_300_000_000_000
+    frames = [frame("eval-pat-00001", t0)] + steady_frames(t0) + steady_frames(t0)[:1]
+    frames[-1] = dict(frames[-1], status=None)   # a repeat that timed out: the accepted copy counts
+    row = lambda f: (f["device_id"], f["seq"], f["sent_at_ns"] // 1000)
+    out, err = run(tmp_path, frames, [], stored=[row(f) for f in frames[:3]])
+    assert "accepted and stored 3; accepted but not stored (dropped) 0" in out
+    assert "1 frames repeat another's device, seq and sent_at" in err
