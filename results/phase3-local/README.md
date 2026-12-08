@@ -183,6 +183,32 @@ A first one-VM run at 3,000 was invalid and isn't reported: `docker compose stop
 - **Past the knee** (4,000 and 5,000 frames/s: 1.8% and 2.7%), the data VM's CPU is the limit as well (pulsesync-backend#195).
 - **At 10,000 devices,** the target's load, there's no result: the deployment's limit is 3,250–3,550 frames/s, and the CPU quota leaves no room for a bigger data VM.
 
+## Experiment 1: alert latency to the phone (#2, #26)
+
+Experiment 1 measures the time from a critical frame being sent to its push arriving on a phone: p99 at most 800 ms, over 1,000 critical frames, with the FCM share broken out. The runs above stop at the backend's last hop. This part adds the phone, using the mobile app on an Android emulator against the GCP deployment.
+
+**Why an emulator.** FCM's delivery is real: the push goes through Google's servers to the emulator's Play services, as to a phone. The emulator's clock follows the host's, so `tools/clock-offsets.py` can measure its offset from the backend's clocks directly; a phone's would have to be estimated. Its limits, for the results:
+- it isn't a phone, so there's no power saving to delay a push;
+- it has no mobile network: the push arrives over the host's connection.
+
+**Not yet run.** The tooling is ready; the run and its results are #26's remaining work.
+
+**Setup.**
+1. **The emulator,** on the machine with Android Studio (on Windows, not under WSL2): a device with a Google Play system image, signed in to a Google account so FCM works.
+2. **The app,** from pulsesync-mobile, as a debug build pointing at the deployment: `flutter run --debug --dart-define=API_BASE_URL=https://<load balancer>.sslip.io` (the load balancer's address is in `~/.pulsesync/cloud.env` on the sim VM). Sign in as a staff user (`make cloud-staff` in pulsesync-backend), follow the four `eval` wards on the app's follows screen, and leave the app open, so its pushes are foreground deliveries (`exp1.py` reports foreground and background ones apart).
+3. **The receipt cap:** the API takes at most 2,000 receipts per user per hour. Use one simulator process of 1,000 devices (`PROCS=1`), so the burst's 1,000 frames go one to each device. The user then gets, in order:
+   - the burst's 1,000 alerts and the run's few others (about 10 at 1,000 frames/s);
+   - after the run, a disconnect alert per device, 5 s after it goes silent (`WORKERS_HEARTBEAT_TIMEOUT`), which clearing the heartbeats can't prevent.
+
+   So the burst's receipts arrive well inside the cap, and only the last disconnect alerts' receipts may be refused. The run's `api_receipts_capped` in `prom.jsonl` covers the run, up to just after the simulators stop, and should be 0. Don't use the account for anything else in the hour before.
+
+**The run,** from the sim VM, with `adb` on the emulator's host for the clock offsets:
+1. On the emulator's host, in this repo: `uv run python tools/clock-offsets.py <run> before` (it writes `<run>/clock.jsonl`; create `<run>` first, or copy the file there after the run). Use the repo's Python, through `uv`: on Windows, Python before 3.13 reads the clock in 15.6 ms steps, which the script refuses.
+2. On the sim VM: `BURST_COUNT=1000 BURST_INTERVAL=0.5 TAG=<run> tools/run.sh 1000`. The burst takes 500 s, so the run lasts 550 s. `run.sh` refuses a burst with more frames than the first simulator has devices, since a second critical frame for a patient would be a repeat of its open condition, and its alert suppressed.
+3. Right after: on the emulator's host, `uv run python tools/clock-offsets.py <run> after`, and clear the heartbeats (`tools/clear-heartbeats.sh`) once the backlog has drained, as after any run.
+4. A minute later, once the app has reported its receipts: export them with `tools/export-receipts.sh <start> <end>` on the data VM (its header has the commands), into `<run>/receipts.csv`. The run's `window` file is on the sim VM: copy it back first, or copy `receipts.csv` to the sim VM and run `exp1.py` there. Only the simulated patients' alerts are exported, with their hops and receipts: timestamps only, with no user IDs.
+5. `python3 tools/exp1.py <run>` prints each hop's p50/p95/p99/max, the end-to-end time against the 800 ms target, the FCM share (dispatched to received), and foreground and background deliveries apart. It writes `<run>/exp1.csv` (one row per burst alert, with its status: received, no receipt, or not exported; the table view of the plots), `<run>/exp1-latency.svg` (the end-to-end distribution, with the target) and `<run>/exp1-hops.svg` (each hop's p50, p95 and p99). With `clock.jsonl`, it corrects the phone's `received_at` by the mean offset, and bounds what's left of the error by half the measurements' spread plus the largest error of one measurement (half its round trip). It warns when the before or the after measurement is missing.
+
 ## Files
 
 - `summary.txt`: every run's full summary, from `tools/analyze.py`. It includes the Prometheus quantiles and each container's CPU and memory use.
@@ -196,7 +222,8 @@ A first one-VM run at 3,000 was invalid and isn't reported: `docker compose stop
   - `sim-cpu.txt`: the simulators' CPU use, 60 s in (after the ramp-up, if any), as `ps` reports it: an average since the process started. Only `n5000x2` and `n1000ws` have it, since it was added after the first three runs.
 - The frame logs (35–180 MB per run) and the process logs are kept out of git, under `logs/phase3-local/<run>/`.
 - `<run>/stored.csv`, where a run has one: its stored rows, from `tools/export-stored.sh`, for the dropped-frame count. Kept out of git, like the frame logs.
-- `tools/`: `run.sh` (one run), `analyze.py` (its summary), `export-stored.sh` (a run's stored rows), `clear-heartbeats.sh` (the devices' heartbeat state, after a run) and `alertwatch` (the alert recorder, in Go, built against a checkout of pulsesync-backend next to this repo).
+- For Experiment 1's runs: `<run>/receipts.csv` (its alerts' hops and receipts, from `tools/export-receipts.sh`; kept out of git), `<run>/clock.jsonl` (the clock offsets, from `tools/clock-offsets.py`), and `exp1.csv`, `exp1-latency.svg` and `exp1-hops.svg` (from `tools/exp1.py`).
+- `tools/`: `run.sh` (one run), `analyze.py` (its summary), `export-stored.sh` (a run's stored rows), `export-receipts.sh` (a run's alerts' hops and receipts), `exp1.py` (Experiment 1's summary, CSV and plots), `clock-offsets.py` (the emulator's and the host's clock offsets), `clear-heartbeats.sh` (the devices' heartbeat state, after a run) and `alertwatch` (the alert recorder, in Go, built against a checkout of pulsesync-backend next to this repo).
 
 ## Reproducing
 

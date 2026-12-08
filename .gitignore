@@ -224,3 +224,5 @@ logs/
 
 # Stored rows exported for a run (tools/export-stored.sh): raw data, like the frame logs
 stored.csv*
+# Experiment 1's alert hops and receipts (tools/export-receipts.sh)
+receipts.csv*

@@ -1,6 +1,8 @@
 #!/bin/bash
 # run.sh N [token-file]: one 130 s run of N simulated devices at 1 Hz against
 # the local backend stack, with a burst of 100 critical frames from 30 s in.
+# BURST_COUNT and BURST_INTERVAL (seconds, default 0.5) change the burst
+# (#26); a longer burst lengthens the run, so it ends 20 s after the burst.
 # Records every alert (from the alerts topic, and from the API's live feed
 # through Kong when a Firebase ID token file is given), docker stats every
 # 5 s, and Prometheus quantiles and rates over the run's steady part.
@@ -45,6 +47,28 @@ PER=$((N / PROCS))
 RAMP=${SIM_RAMP:-$([ "$PER" -gt 1000 ] && echo 30 || echo 0)}
 case "$RAMP" in "" | *[!0-9]*) echo "run.sh: SIM_RAMP must be a whole number of seconds" >&2; exit 1 ;; esac
 RAMP=$((10#$RAMP))
+# The burst rotates through the first simulator's devices, one critical frame
+# per patient, so it can't have more frames than that simulator has devices:
+# a second frame for a patient would be a repeat of its open condition, and
+# its alert suppressed.
+BURST_COUNT=${BURST_COUNT:-100}
+BURST_INTERVAL=${BURST_INTERVAL:-0.5}
+# At most six digits, so it can't overflow bash's arithmetic.
+[[ $BURST_COUNT =~ ^[0-9]{1,6}$ ]] || { echo "run.sh: BURST_COUNT must be a whole number" >&2; exit 1; }
+BURST_COUNT=$((10#$BURST_COUNT))
+if [ "$BURST_COUNT" -lt 1 ] || [ "$BURST_COUNT" -gt "$PER" ]; then
+  echo "run.sh: BURST_COUNT must be from 1 to the first simulator's $PER devices, one critical frame per patient" >&2
+  exit 1
+fi
+# Written into the burst request's JSON as it is, so no leading zeros.
+[[ $BURST_INTERVAL =~ ^(0|[1-9][0-9]{0,3})(\.[0-9]{1,3})?$ ]] ||
+  { echo "run.sh: BURST_INTERVAL must be seconds, such as 0.5" >&2; exit 1; }
+# The simulator's own limit (MAX_BURST_INTERVAL_S), checked here so the run
+# doesn't fail at the burst, 30 s in.
+awk -v i="$BURST_INTERVAL" 'BEGIN { exit !(i <= 3600) }' ||
+  { echo "run.sh: BURST_INTERVAL must be at most 3600 s" >&2; exit 1; }
+# The burst's length, in whole seconds rounded up.
+BURST_S=$(awk -v n="$BURST_COUNT" -v i="$BURST_INTERVAL" 'BEGIN { s = n * i; printf "%d", (s == int(s)) ? s : int(s) + 1 }')
 E=$(cd "$(dirname "$0")" && pwd)
 SIM=$(cd "$E/../../.." && pwd)
 B=${BACKEND:-$SIM/../pulsesync-backend}
@@ -127,7 +151,9 @@ if [ -z "$kafka_pw${KAFKA_SASL_PASSWORD_FILE:-}" ]; then
   : "${kafka_pw:?run.sh: KAFKA_BENCH_PASSWORD missing or empty in infra/.env, and no KAFKA_SASL_PASSWORD_FILE (see ../README.md)}"
 fi
 mkdir -p "$OUT" "$RAW"
-DUR=$((130 + RAMP))
+# The burst starts 30 s after the ramp; the run lasts 130 s, or until 20 s
+# after the burst, so its last alerts arrive within the recording.
+DUR=$((RAMP + (30 + BURST_S + 20 > 130 ? 30 + BURST_S + 20 : 130)))
 args=(-out "$OUT/alerts.jsonl" -duration $((DUR+15))s)
 args+=(-live-url "$LIVE_URL")
 [ -n "${LIVE_ORIGIN:-}" ] && args+=(-origin "$LIVE_ORIGIN")
@@ -217,7 +243,8 @@ done
 for _ in $(seq 1 $((30 + RAMP))); do aw_running; sleep 1; done
 # The burst rotates through the first process's devices, one patient per
 # frame, so no alert is suppressed as a repeat of an open condition.
-curl_ -XPOST localhost:8091/burst -H 'Content-Type: application/json' -d '{"count": 100, "interval_s": 0.5}' >"$OUT/burst.json"
+curl_ -XPOST localhost:8091/burst -H 'Content-Type: application/json' \
+  -d "{\"count\": $BURST_COUNT, \"interval_s\": $BURST_INTERVAL}" >"$OUT/burst.json"
 sims_running() { for p in "${SPS[@]}"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 while sims_running; do aw_running; sleep 1; done
 for p in "${SPS[@]}"; do wait "$p" || echo "sim exited $?"; done
@@ -256,5 +283,10 @@ for c in ingest_frames_accepted_total persist_rows_inserted_total workers_frames
 done
 r=$(q "sum(increase(kong_http_requests_total{code=\"429\"}[${win}s]))" "$end")
 echo "{\"metric\":\"kong_429\",\"rate\":$r}"
+# Alert receipts the API refused because the user was over its hourly cap
+# (Experiment 1, #26): every receipt in each refused batch, so a batch the
+# app sends again counts again. Above 0, some receipts may be missing.
+r=$(q "sum(increase(api_alert_receipts_total{result=\"capped\"}[${win}s]))" "$end")
+echo "{\"metric\":\"api_receipts_capped\",\"rate\":$r}"
 } >"$OUT/prom.jsonl"
 echo "done $TAG: python3 $E/analyze.py $OUT"
