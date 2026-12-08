@@ -1,0 +1,47 @@
+gcp-exp1: frames sent 546513, status {202: 545829, None: 684}
+  steady-state accepted rate: 1000.0 frames/s over 530 s
+  client RTT sim->Kong->ingest (202)     n=529977  p50=   12.53  p95=   56.26  p99=   82.21  max=  263.77 ms
+  prom ingest_produce_duration_seconds      q0.5        6.07 ms
+  prom workers_consume_delay_seconds        q0.5       23.07 ms
+  prom workers_detect_delay_seconds         q0.5        4.44 ms
+  prom workers_batch_duration_seconds       q0.5        8.15 ms
+  prom persist_batch_duration_seconds       q0.5        7.51 ms
+  prom api_live_delay_seconds               q0.5        6.77 ms
+  prom ingest_produce_duration_seconds      q0.95      19.54 ms
+  prom workers_consume_delay_seconds        q0.95      74.52 ms
+  prom workers_detect_delay_seconds         q0.95      17.41 ms
+  prom workers_batch_duration_seconds       q0.95      22.11 ms
+  prom persist_batch_duration_seconds       q0.95      15.07 ms
+  prom api_live_delay_seconds               q0.95      23.04 ms
+  prom ingest_produce_duration_seconds      q0.99      45.07 ms
+  prom workers_consume_delay_seconds        q0.99      97.05 ms
+  prom workers_detect_delay_seconds         q0.99      24.94 ms
+  prom workers_batch_duration_seconds       q0.99      44.78 ms
+  prom persist_batch_duration_seconds       q0.99      19.38 ms
+  prom api_live_delay_seconds               q0.99      44.38 ms
+  prom ingest_frames_accepted_total           1000.00 /s
+  prom persist_rows_inserted_total            1000.01 /s
+  prom workers_frames_windowed_total          1000.02 /s
+  prom workers_alerts_total                      1.90 /s
+  prom workers_alerts_suppressed_total           0.00 /s
+  prom ingest_frames_rejected_total              0.00 /s
+  prom kong_429                                   nan (count)
+  prom api_receipts_capped                        nan (count)
+  alerts via kafka: 2005; from the burst: 1000 of 1000 critical frames (1000 accepted); others: 1005
+    other device_connection warning: 1005
+  sent -> ingested                       n=  1000  p50=    3.49  p95=    5.85  p99=   12.07  max=   43.23 ms
+  ingested -> consumed (Kafka->workers)  n=  1000  p50=   21.23  p95=   58.74  p99=   94.81  max=  182.15 ms
+  consumed -> detected (rules)           n=  1000  p50=    3.89  p95=   14.78  p99=   20.16  max=   24.38 ms
+  detected -> on alerts topic (watcher)  n=  1000  p50=    7.69  p95=   19.82  p99=   26.19  max=   38.92 ms
+  END TO END sent -> alerts topic        n=  1000  p50=   38.38  p95=   91.35  p99=  139.05  max=  232.16 ms
+  container CPU% (mean/max), mem (last):
+    alerts-app-1:9105               1.1 /    1.2   36.2MiB
+    alerts-app-2:9105               1.0 /    1.2   37.2MiB
+    api-app-1:9104                 31.9 /   36.8   63.1MiB
+    api-app-2:9104                 25.1 /   26.9   57.1MiB
+    ingest-app-1:9101              24.2 /   27.9   38.6MiB
+    ingest-app-2:9101              22.6 /   24.1   34.8MiB
+    persist-app-1:9102             16.6 /   19.5   29.5MiB
+    persist-app-2:9102             15.7 /   17.3   29.2MiB
+    workers-app-1:9103             28.2 /   32.4   50.1MiB
+    workers-app-2:9103             27.5 /   29.8   33.2MiB

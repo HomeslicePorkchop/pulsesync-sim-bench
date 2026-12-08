@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-label="Experiment 1: each hop&#x27;s latency (gcp-exp1)">
+<style>
+.bg{fill:#ffffff}.ink{fill:#191919}.ink2{fill:#666666}.grid{stroke:#e7e7e7}.axis{stroke:#c2c2c2}
+.s1{stroke:#257de0}.q50{fill:#84b9f3}.q95{fill:#257de0}.q99{fill:#0f4a96}.target{stroke:#666666}
+@media (prefers-color-scheme: dark){.bg{fill:#191919}.ink{fill:#efefef}.ink2{fill:#9c9c9c}
+.grid{stroke:#303030}.axis{stroke:#474747}.s1{stroke:#338ced}.q50{fill:#1757ac}.q95{fill:#338ced}
+.q99{fill:#9dc8f7}.target{stroke:#9c9c9c}}
+text{font:12px system-ui,-apple-system,"Segoe UI",sans-serif}.title{font-size:14px;font-weight:600}
+</style>
+<rect class="bg" width="760" height="380"/>
+<text class="ink title" x="16" y="22">Experiment 1: each hop&#x27;s latency (gcp-exp1)</text>
+<rect class="q50" x="16" y="36" width="12" height="12" rx="2"/>
+<text class="ink2" x="34" y="46">p50</text>
+<rect class="q95" x="80" y="36" width="12" height="12" rx="2"/>
+<text class="ink2" x="98" y="46">p95</text>
+<rect class="q99" x="144" y="36" width="12" height="12" rx="2"/>
+<text class="ink2" x="162" y="46">p99</text>
+<line class="grid" x1="200.0" x2="200.0" y1="68" y2="346"/>
+<text class="ink2" x="200.0" y="362" text-anchor="middle">0</text>
+<line class="grid" x1="300.8" x2="300.8" y1="68" y2="346"/>
+<text class="ink2" x="300.8" y="362" text-anchor="middle">100</text>
+<line class="grid" x1="401.6" x2="401.6" y1="68" y2="346"/>
+<text class="ink2" x="401.6" y="362" text-anchor="middle">200</text>
+<line class="grid" x1="502.4" x2="502.4" y1="68" y2="346"/>
+<text class="ink2" x="502.4" y="362" text-anchor="middle">300</text>
+<line class="grid" x1="603.2" x2="603.2" y1="68" y2="346"/>
+<text class="ink2" x="603.2" y="362" text-anchor="middle">400</text>
+<line class="grid" x1="704.0" x2="704.0" y1="68" y2="346"/>
+<text class="ink2" x="704.0" y="362" text-anchor="middle">500</text>
+<text class="ink2" x="452.0" y="378" text-anchor="middle">ms</text>
+<text class="ink" x="190" y="94.0" text-anchor="end">sent → ingested</text>
+<rect class="q50" x="200" y="76" width="3.5" height="8"><title>sent → ingested: p50 3.5 ms</title></rect>
+<path class="q95" d="M200,86 h1.9 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-1.9 z"><title>sent → ingested: p95 5.8 ms</title></path>
+<path class="q99" d="M200,96 h8.2 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-8.2 z"><title>sent → ingested: p99 12.1 ms</title></path>
+<text class="ink2" x="218.2" y="103.0">12</text>
+<text class="ink" x="190" y="138.0" text-anchor="end">ingested → consumed</text>
+<path class="q50" d="M200,120 h17.4 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-17.4 z"><title>ingested → consumed: p50 21.2 ms</title></path>
+<path class="q95" d="M200,130 h55.2 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-55.2 z"><title>ingested → consumed: p95 58.7 ms</title></path>
+<path class="q99" d="M200,140 h91.6 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-91.6 z"><title>ingested → consumed: p99 94.8 ms</title></path>
+<text class="ink2" x="301.6" y="147.0">95</text>
+<text class="ink" x="190" y="182.0" text-anchor="end">consumed → detected</text>
+<rect class="q50" x="200" y="164" width="3.9" height="8"><title>consumed → detected: p50 3.9 ms</title></rect>
+<path class="q95" d="M200,174 h10.9 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-10.9 z"><title>consumed → detected: p95 14.8 ms</title></path>
+<path class="q99" d="M200,184 h16.3 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-16.3 z"><title>consumed → detected: p99 20.2 ms</title></path>
+<text class="ink2" x="226.3" y="191.0">20</text>
+<text class="ink" x="190" y="226.0" text-anchor="end">detected → dispatched</text>
+<path class="q50" d="M200,208 h6.5 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-6.5 z"><title>detected → dispatched: p50 10.4 ms</title></path>
+<path class="q95" d="M200,218 h39.4 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-39.4 z"><title>detected → dispatched: p95 43.0 ms</title></path>
+<path class="q99" d="M200,228 h91.5 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-91.5 z"><title>detected → dispatched: p99 94.8 ms</title></path>
+<text class="ink2" x="301.5" y="235.0">95</text>
+<text class="ink" x="190" y="270.0" text-anchor="end">dispatched → received (FCM)</text>
+<path class="q50" d="M200,252 h112.8 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-112.8 z"><title>dispatched → received (FCM): p50 115.9 ms</title></path>
+<path class="q95" d="M200,262 h142.5 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-142.5 z"><title>dispatched → received (FCM): p95 145.3 ms</title></path>
+<path class="q99" d="M200,272 h367.4 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-367.4 z"><title>dispatched → received (FCM): p99 368.4 ms</title></path>
+<text class="ink2" x="577.4" y="279.0">368</text>
+<text class="ink" x="190" y="314.0" text-anchor="end">end to end</text>
+<path class="q50" d="M200,296 h158.0 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-158.0 z"><title>end to end: p50 160.8 ms</title></path>
+<path class="q95" d="M200,306 h248.7 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-248.7 z"><title>end to end: p95 250.7 ms</title></path>
+<path class="q99" d="M200,316 h424.3 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-424.3 z"><title>end to end: p99 424.9 ms</title></path>
+<text class="ink2" x="634.3" y="323.0">425</text>
+<line class="axis" x1="200" x2="200" y1="68" y2="346"/>
+</svg>
