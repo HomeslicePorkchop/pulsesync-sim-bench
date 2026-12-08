@@ -141,7 +141,7 @@ def main():
         sys.exit(f"analyze_exp3.py: no frame logs in {raw}")
     frames, alerts, every, repeats, kill, silence = load(d, raw)
     print(f"{os.path.basename(d)}: Experiment 3, {len(frames)} frames, {len(alerts)} alerts on the alerts topic"
-          + (f"; {kill['target']} killed (SIGKILL)" if kill else "; nothing killed (baseline)"))
+          + (f"; {kill['target']} killed ({kill.get('signal', 'SIGKILL')})" if kill else "; nothing killed (baseline)"))
 
     # The burst: one alert per critical frame, the earliest detected of an
     # instant rule's (as analyze.py chooses them).
@@ -218,7 +218,7 @@ def main():
         # Requests that failed around the kill: with a whole app VM gone, those
         # the load balancer still sent there until its health check noticed.
         failed = sorted((f["sent_at_ns"], f["status"]) for f in frames
-                        if f["status"] != 202 and k_ns - 1e9 <= f["sent_at_ns"] <= k_ns + 60e9)
+                        if f["status"] != 202 and k_ns - 1e9 <= f["sent_at_ns"] <= k_ns + 60e9), key=lambda x: x[0])
         if failed:
             codes = collections.Counter(str(c) for _, c in failed)
             print(f"  requests failed from 1 s before to 60 s after the kill: {len(failed)} "

@@ -1,0 +1,57 @@
+{
+ "burst_s": 1796702835,
+ "groups": [
+  {
+   "label": "before the kill",
+   "silenced_ns": 1796702843183921306,
+   "devices": [
+    "eval-dev-01461",
+    "eval-dev-01462",
+    "eval-dev-01463",
+    "eval-dev-01464",
+    "eval-dev-01465",
+    "eval-dev-01466",
+    "eval-dev-01467",
+    "eval-dev-01468",
+    "eval-dev-01469",
+    "eval-dev-01470",
+    "eval-dev-01471",
+    "eval-dev-01472",
+    "eval-dev-01473",
+    "eval-dev-01474",
+    "eval-dev-01475",
+    "eval-dev-01476",
+    "eval-dev-01477",
+    "eval-dev-01478",
+    "eval-dev-01479",
+    "eval-dev-01480"
+   ]
+  },
+  {
+   "label": "after the kill",
+   "silenced_ns": 1796702865177661652,
+   "devices": [
+    "eval-dev-01481",
+    "eval-dev-01482",
+    "eval-dev-01483",
+    "eval-dev-01484",
+    "eval-dev-01485",
+    "eval-dev-01486",
+    "eval-dev-01487",
+    "eval-dev-01488",
+    "eval-dev-01489",
+    "eval-dev-01490",
+    "eval-dev-01491",
+    "eval-dev-01492",
+    "eval-dev-01493",
+    "eval-dev-01494",
+    "eval-dev-01495",
+    "eval-dev-01496",
+    "eval-dev-01497",
+    "eval-dev-01498",
+    "eval-dev-01499",
+    "eval-dev-01500"
+   ]
+  }
+ ]
+}

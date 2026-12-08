@@ -83,7 +83,8 @@ RUN=$!
 # The restore runs whatever happens, so app-2's workers aren't left down; it
 # fails loudly if they don't come back healthy.
 restore() {
-  [ "$MODE" = vmstop ] && { restore_vm; return; }
+  # Only a VM the power-off was sent to is touched.
+  if [ "$MODE" = vmstop ]; then [ -n "$powered_off" ] || return 0; restore_vm; return; fi
   [ "$MODE" = kill ] || return 0
   for _ in 1 2 3; do
     ssh_ pulsesync-app-2 "sudo docker update --restart=$POLICY $WORKERS >/dev/null && sudo docker start $WORKERS >/dev/null" && break
@@ -96,11 +97,21 @@ restore() {
   echo "exp3.sh: app-2's $WORKERS is NOT healthy again; restore it by hand: sudo docker update --restart=$POLICY $WORKERS && sudo docker start $WORKERS" >&2
   return 1
 }
-# app-2 powered off: start it, bring its stack up (its services restart only
-# on failure, so not after a power-off), and wait until Kong and the workers
-# are healthy and the load balancer sees both backends healthy.
+# app-2 powered off: bring it back, bring its stack up (its services restart
+# only on failure, so not after a power-off), and wait until Kong and the
+# workers are healthy and the load balancer sees both backends healthy. On
+# GCP the sysrq power-off can hang the kernel part way instead (the VM stays
+# RUNNING but is dead), so a VM still RUNNING is reset, a stopped one started.
 restore_vm() {
-  gcloud compute instances start pulsesync-app-2 "${G[@]:0:4}" --quiet 2>>"$SSH_LOG" || true
+  for _ in $(seq 1 24); do
+    [ "$(gcloud compute instances describe pulsesync-app-2 "${G[@]:0:4}" --format 'value(status)' 2>>"$SSH_LOG")" = STOPPING ] || break
+    sleep 5
+  done
+  if [ "$(gcloud compute instances describe pulsesync-app-2 "${G[@]:0:4}" --format 'value(status)' 2>>"$SSH_LOG")" = RUNNING ]; then
+    gcloud compute instances reset pulsesync-app-2 "${G[@]:0:4}" --quiet 2>>"$SSH_LOG" || true
+  else
+    gcloud compute instances start pulsesync-app-2 "${G[@]:0:4}" --quiet 2>>"$SSH_LOG" || true
+  fi
   for _ in $(seq 1 40); do ssh_ pulsesync-app-2 true && break; sleep 5; done
   ssh_ pulsesync-app-2 "cd /opt/pulsesync && sudo docker compose -p pulsesync -f infra/compose.app.yml -f infra/compose.app-vm.yml --profile app up -d >/dev/null 2>&1" || true
   for _ in $(seq 1 60); do
@@ -111,7 +122,7 @@ restore_vm() {
     fi
     sleep 5
   done
-  echo "exp3.sh: app-2 is NOT back: check it (gcloud compute instances start pulsesync-app-2, then its compose up)" >&2
+  echo "exp3.sh: app-2 is NOT back: check it (gcloud compute instances reset pulsesync-app-2 if RUNNING, else start, then its compose up)" >&2
   return 1
 }
 clear_heartbeats() {
@@ -147,7 +158,7 @@ sleep_until() { local s=$(($1 - $(date +%s))); [ "$s" -le 0 ] || sleep "$s"; }
 
 sleep_until $((b + 5))
 sa=$(silence "$A_LO" "$A_HI")
-killed='' target=''
+killed='' target='' powered_off=''
 # The baseline waits too, so its groups are silenced at the same points.
 sleep_until $((b + 20))
 if [ "$MODE" = kill ]; then
@@ -165,6 +176,7 @@ elif [ "$MODE" = vmstop ]; then
   # The power-off comes 1 s after the time is taken, in the background, so
   # the time gets back before the VM is gone. sleep's 1 s is good to a few
   # ms, so the power-off is at about t + 1 s.
+  powered_off=1  # set first: the ssh may fail after the power-off has started
   r=$(ssh_ pulsesync-app-2 "t=\$(date +%s%N); sudo nohup sh -c 'sleep 1; echo o > /proc/sysrq-trigger' >/dev/null 2>&1 & echo \$t" || true)
   [[ $r =~ ^[0-9]+$ ]] || { echo "exp3.sh: the power-off failed (got \"$r\")" >&2; exit 1; }
   killed=$((r + 1000000000))
