@@ -85,11 +85,35 @@ Against the targets, over the three kill runs:
   - The kill runs had 12, 114 and 228 such alerts. `analyze_exp3.py` counts them apart, and counts a disconnect as false only when the backend had already accepted a newer frame from the device.
   - With the 3,000 disconnect alerts as the simulators stop, and the silenced devices', that accounts for every disconnect alert in the baseline and in `exp3-kill-1` and `-2`. `exp3-kill-3` had 6 more, which none of these counts explains; they weren't false disconnects by the analysis's test, and weren't looked into further.
 
+## A whole app VM failing (pulsesync-backend#164)
+
+`exp3.sh exp3-vmstop-1 vmstop` ran the same load and timeline, but instead of killing app-2's workers it powered app-2 off from inside, at about +24 s into the burst (the kernel's sysrq "o", with no shutdown). That takes out a whole back-end server at once: its Kong, ingest, persist, workers, alerts and API copies. On GCP the power-off hung part way, leaving the VM marked `RUNNING` but dead to the network, so to the rest of the system it was a fail-stop. The restore then had to reset it, and now does that automatically.
+
+One run, `exp3-vmstop-1`:
+
+| Measure | Result |
+|---|---|
+| Accepted frames stored | **371,334 of 371,334** (0 dropped) |
+| Accepted critical frames that raised their alert | **1,019 of 1,019** (181 of the 1,200 were refused or timed out during the failover) |
+| Consumer groups (coordinator's log): dead member dropped / group stable again | workers 1.95 / 2.19 s, persist 2.03 / 2.53 s, alerts 1.95 / 2.13 s |
+| Requests that failed (from 1 s before to 60 s after) | **10,802**: 4,766 got 503, 6,036 timed out; about half of all requests in the first ~18 s, then about 1.5% until +46 s |
+| Detection of devices silenced 16 s before | 7.1–7.7 s |
+| False disconnects | 0 |
+
+- **No accepted data was lost, and the consumers recovered as fast as when only the workers were killed** (about 2.1–2.5 s for each group).
+- **The client-facing cost is the load balancer's failover.**
+  - Google's load balancer checks each app VM's Kong every 5 s and marks it unhealthy after 2 failures (`infra/cloud/up.sh` in pulsesync-backend). Until it did, and the change spread, it kept sending part of the traffic to the dead VM.
+  - Accepted frames/s fell sharply for about 18 s, and were back to the full rate by about +23 s. Some requests kept failing until about +46 s.
+  - The simulated devices don't retry, so those frames are lost to the client. A real device would need to retry them, and nothing it sent while the backend had accepted it was lost.
+- **The failover window raised disconnect alerts.** 3,258 devices sent nothing the backend accepted for over 5 s, so it correctly found them silent, and they resumed afterwards. Clinically these are false alarms caused by the failover. A shorter health-check interval, or a client retry, would shrink them.
+- **39 alerts were published again** for critical frames that had already raised one. These are most likely the dead copy's uncommitted batch, processed again by the survivor. The alert service is meant to absorb repeats (as in `../ft-local`), but this wasn't checked here.
+- **Only one run.** The failover window depends on when the health checks happened to fall relative to the failure.
+
 ## Limitations
 
 - **Recovery is bracketed, not measured directly.** The coordinator's log gives a lower bound, and the probes an upper bound that includes the backlog. Measuring it directly would need the workers to log their partition assignments, or per-partition offsets sampled much more often than the workers' own 5 s lag check.
 - **Three kill runs:** the spread is small (lower bound 2.32–2.52 s), but it's three samples.
-- **One kind of failure:** a crash of one copy of two, at one load. A network partition, or a copy that hangs without dying, would show the same session timeout but wasn't tested.
+- **Two kinds of failure:** a crash of the workers copy (three runs) and a whole app VM (one run), at one load. A network partition, or a copy that hangs without dying, wasn't tested.
 - **The probes:** one every 0.6 s per partition on average, with gaps of up to 4.5 s, so a stopped partition can go unseen (partition 8, twice).
 - **Clocks:** the kill (app-2), the coordinator's log (the data VM), consumption (app-1) and sending (the sim VM) are on four clocks, all synced to Google's time servers but with no offsets measured.
 - **Detection after the kill was measured once per run, 4 s after it.** Whether the penalty lasts while the copy stays down isn't shown.

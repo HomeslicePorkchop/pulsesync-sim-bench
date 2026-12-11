@@ -1,0 +1,6 @@
+{
+ "target": "pulsesync-app-2 (powered off: Kong and every service copy)",
+ "killed_ns": 1796702859194434069,
+ "signal": "power-off",
+ "burst_s": 1796702835
+}

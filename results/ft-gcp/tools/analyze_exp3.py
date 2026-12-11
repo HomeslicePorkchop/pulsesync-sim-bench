@@ -102,14 +102,14 @@ def spread(xs, unit="s"):
             f"max {max(xs):.2f} {unit}")
 
 
-def broker_events(path):
-    """The workers group's coordinator events, as (UTC ns, line), from the
+def broker_events(path, group="workers"):
+    """A consumer group's coordinator events, as (UTC ns, line), from the
     brokers' log lines ("[2026-12-08 02:39:43,975] INFO ...")."""
     out = []
     if not os.path.exists(path):
         return out
     for l in open(path):
-        if "group workers" not in l or not l.startswith("["):
+        if f"group {group} " not in l or not l.startswith("["):
             continue
         t = datetime.datetime.strptime(l[1:24], "%Y-%m-%d %H:%M:%S,%f").replace(tzinfo=datetime.timezone.utc)
         out.append((int(t.timestamp()) * 1_000_000_000 + t.microsecond * 1000, l.strip()))
@@ -141,7 +141,7 @@ def main():
         sys.exit(f"analyze_exp3.py: no frame logs in {raw}")
     frames, alerts, every, repeats, kill, silence = load(d, raw)
     print(f"{os.path.basename(d)}: Experiment 3, {len(frames)} frames, {len(alerts)} alerts on the alerts topic"
-          + (f"; {kill['target']} killed (SIGKILL)" if kill else "; nothing killed (baseline)"))
+          + (f"; {kill['target']} killed ({kill.get('signal', 'SIGKILL')})" if kill else "; nothing killed (baseline)"))
 
     # The burst: one alert per critical frame, the earliest detected of an
     # instant rule's (as analyze.py chooses them).
@@ -196,20 +196,36 @@ def main():
         if len(rec) < PARTITIONS:
             print(f"analyze_exp3.py: {PARTITIONS - len(rec)} partitions had no probe after the kill, so the "
                   "recovery can't be told for them; check the burst spanned the kill", file=sys.stderr)
-        ev = broker_events(f"{d}/rebalance.txt")
-        drop = next((t for t, l in ev if t >= k_ns and "heartbeat expiration" in l), None)
-        stable = next((t for t, l in ev if drop and t >= drop and "Stabilized group workers" in l), None)
-        if drop and stable:
-            print(f"  rebalance (the group coordinator's log): the killed member dropped {(drop - k_ns) / 1e9:.2f} s "
-                  f"after the kill, the group logged stable again {(stable - k_ns) / 1e9:.2f} s after it")
-        else:
-            print("  rebalance: not in rebalance.txt")
+        stable = None
+        for grp in ("workers", "persist", "alerts"):
+            ev = broker_events(f"{d}/rebalance.txt", grp)
+            g_drop = next((t for t, l in ev if t >= k_ns and "heartbeat expiration" in l), None)
+            g_stable = next((t for t, l in ev if g_drop and t >= g_drop and f"Stabilized group {grp} " in l), None)
+            if grp == "workers":
+                stable = g_stable
+            if g_drop and g_stable:
+                print(f"  rebalance of {grp} (the group coordinator's log): the killed member dropped "
+                      f"{(g_drop - k_ns) / 1e9:.2f} s after the kill, the group logged stable again "
+                      f"{(g_stable - k_ns) / 1e9:.2f} s after it")
+            elif grp == "workers":
+                print("  rebalance: not in rebalance.txt")
         first_stopped = min((resumed[p][0] for p in stalled), default=None)
         lo = (stable - k_ns) / 1e9 if stable else None
         print(f"  recovery (target {RECOVERY_TARGET_S} s): no earlier than "
               + (f"{lo:.2f} s (the group stable again)" if lo is not None else "the rebalance (not in rebalance.txt)")
               + (f"; a stopped partition consumed again at {(first_stopped - k_ns) / 1e9:.2f} s" if first_stopped else "")
               + f"; every partition by {worst:.2f} s at the latest, backlog and probe spacing included")
+        # Requests that failed around the kill: with a whole app VM gone, those
+        # the load balancer still sent there until its health check noticed.
+        failed = sorted(((f["sent_at_ns"], f["status"]) for f in frames
+                         if f["status"] != 202 and k_ns - 1e9 <= f["sent_at_ns"] <= k_ns + 60e9), key=lambda x: x[0])
+        if failed:
+            codes = collections.Counter(str(c) for _, c in failed)
+            print(f"  requests failed from 1 s before to 60 s after the kill: {len(failed)} "
+                  f"({', '.join(f'{c} {n}' for c, n in sorted(codes.items()))}), sent from "
+                  f"{(failed[0][0] - k_ns) / 1e9:+.2f} s to {(failed[-1][0] - k_ns) / 1e9:+.2f} s")
+        else:
+            print("  requests failed from 1 s before to 60 s after the kill: 0")
         # How late the alerts sent around the kill were.
         near = [(a["consumed_ns"] - sent) / 1e9 for (pid, sent), a in burst.items()
                 if a.get("consumed_ns") and k_ns - 5e9 <= sent <= k_ns + 15e9]

@@ -117,7 +117,9 @@ def test_recovery_loss_and_detection(tmp_path):
                  "with old generation 2 (reason: removing member kgo-x on heartbeat expiration.)\n"
                  "[1970-01-01 00:17:02,330] INFO ... Stabilized group workers generation 3 with 1 members.\n")
     out, err = run(tmp_path, frames, alerts, {"target": "workers on app-2", "killed_ns": kill}, silence, rebalance)
-    assert "the killed member dropped 2.01 s after the kill, the group logged stable again 2.33 s after it" in out
+    assert ("rebalance of workers (the group coordinator's log): the killed member dropped 2.01 s after the kill, "
+            "the group logged stable again 2.33 s after it") in out
+    assert "requests failed from 1 s before to 60 s after the kill: 0" in out
     assert "recovery (target 3 s): no earlier than 2.33 s (the group stable again); a stopped partition consumed" in out
     assert "800 critical frames, 799 accepted, 798 raised their alert; lost 1" in out
     assert "alerts published more than once: 1 (1 repeats)" in out
@@ -162,3 +164,19 @@ def test_a_kill_without_a_rebalance_log_says_so(tmp_path):
                  {"target": "workers on app-2", "killed_ns": t0 + 20 * S})
     assert "rebalance: not in rebalance.txt" in out
     assert "no earlier than the rebalance (not in rebalance.txt)" in out
+
+
+def test_failed_requests_around_a_vm_stop(tmp_path):
+    t0 = 4_000 * S
+    kill = t0 + 20 * S
+    good = frame("eval-dev-00001", t0, critical=True)
+    frames = [good] + [frame(f"eval-dev-{i:05d}", kill + i * 100 * MS, status=502 if i % 2 else None)
+                       for i in range(2, 12)]
+    rebalance = ("[1970-01-01 01:07:02,000] INFO ... Preparing to rebalance group persist in state PreparingRebalance "
+                 "with old generation 4 (reason: removing member kgo-p on heartbeat expiration.)\n"
+                 "[1970-01-01 01:07:02,400] INFO ... Stabilized group persist generation 5 with 1 members.\n")
+    out, _ = run(tmp_path, frames, [alert("a", good, 10)], {"target": "pulsesync-app-2", "killed_ns": kill},
+                 rebalance=rebalance)
+    assert "requests failed from 1 s before to 60 s after the kill: 10 (502 5, None 5), sent from +0.20 s to +1.10 s" in out
+    assert "rebalance of persist (the group coordinator's log): the killed member dropped 2.00 s after the kill" in out
+    assert "rebalance: not in rebalance.txt" in out
